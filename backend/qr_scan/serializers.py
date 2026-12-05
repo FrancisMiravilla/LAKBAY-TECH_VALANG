@@ -149,7 +149,7 @@ class PublicMapSpotSerializer(serializers.ModelSerializer):
         model = CulturalSpot
         fields = [
             'id', 'name', 'description', 'location_name', 'latitude', 'longitude',
-            'feature_types', 'required_level', 'model_3d',
+            'feature_types', 'required_level', 'model_3d', 'image',
         ]
         read_only_fields = fields
 

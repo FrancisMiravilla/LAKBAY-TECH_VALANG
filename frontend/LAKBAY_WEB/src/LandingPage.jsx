@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect } from 'react';
 import 'mapbox-gl/dist/mapbox-gl.css';
 import '@google/model-viewer';
 import qrService from './api/qrService';
@@ -11,17 +11,31 @@ import {
   Sparkles,
   ShieldCheck,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   ArrowRight,
+  ArrowUpRight,
   RotateCw,
-  Box,
   Layers,
   Award,
   Globe,
   Radio,
   CheckCircle2,
+  Search,
+  Star,
+  X,
 } from 'lucide-react';
 import './LandingPage.css';
 import lakbayLogo from './assets/lakbay_icon_glyph.png';
+import cityHallPhoto from './assets/zc2.webp';
+import fortPilarPhoto from './assets/zc.jpg';
+import vintaArt from './assets/vinta_illustration.jpg';
+import guideLila from './assets/characters/lila.jpg';
+import guideDante from './assets/characters/dante.jpg';
+import guideSonya from './assets/characters/sonya.jpg';
+
+const VINTA_PHOTO = '/zamboanga.jpg';
+const APP_PHOTO = '/mobilepicture.jpg';
 
 // ── Models Data ─────────────────────────────────────────────────────────────
 const MODELS = [
@@ -71,12 +85,7 @@ const MODELS = [
   },
 ];
 
-// The hero ring holds every model twice so the orbit always looks full.
-const RING_SLOTS = MODELS.length * 2;
-const SLOT_DEG = 360 / RING_SLOTS;
-const AUTO_ADVANCE_MS = 6000;
-
-const modelForStep = (step) => (((step % RING_SLOTS) + RING_SLOTS) % RING_SLOTS) % MODELS.length;
+const AUTO_ADVANCE_MS = 7000;
 
 // ── FAQs Data ───────────────────────────────────────────────────────────────
 const FAQS = [
@@ -98,92 +107,40 @@ const FAQS = [
   },
 ];
 
-const MARQUEE_PLACES = [
-  'Fort Pilar National Museum',
-  'Zamboanga City Hall',
-  'Paseo del Mar & Vintas',
-  'Yakan Weaving Village',
-  'Pettit Barracks',
-  'Plaza Pershing',
-  'Santa Cruz Pink Sand Island',
-  'Pasonanca Natural Park',
-];
-
-// ── Interactive Mapbox Component (same data as the admin Interactive Map) ──
-// Places and Catch models come from the public map endpoint; published
-// promotions load inside LakbayMap. The showcase pins only appear if the
-// server can't be reached.
+// Shown only if the server can't be reached.
 const SHOWCASE_SPOTS = [
   { id: 'fort-pilar', name: 'Fort Pilar National Museum', description: 'AR exhibits inside the 1635 Spanish fort.', location_name: 'Zone IV', latitude: 6.9038, longitude: 122.0825, feature_types: ['ar'], required_level: 1 },
   { id: 'city-hall', name: 'Zamboanga City Hall', description: 'Scan the marker to unlock its story.', location_name: 'Zone IV', latitude: 6.9062, longitude: 122.0758, feature_types: ['qr'], required_level: 1 },
   { id: 'paseo', name: 'Paseo del Mar & Vintas', description: 'Waterfront park famous for colourful vinta sails.', location_name: 'Zone IV', latitude: 6.9015, longitude: 122.081, feature_types: ['qr'], required_level: 1 },
 ];
 
-function MapSection() {
-  const [spots, setSpots] = useState([]);
-  const [catchIcons, setCatchIcons] = useState([]);
+const FEATURE_LABELS = { qr: 'QR Story', ar: 'AR Exhibit', catch: 'Catch' };
+const PLACES_PREVIEW = 8;
+const FALLBACK_PHOTOS = [fortPilarPhoto, VINTA_PHOTO, cityHallPhoto, vintaArt];
 
-  useEffect(() => {
-    let cancelled = false;
-    qrService.getPublicMap()
-      .then(({ data }) => {
-        if (cancelled) return;
-        setSpots(Array.isArray(data?.spots) ? data.spots : []);
-        setCatchIcons(Array.isArray(data?.catch_icons) ? data.catch_icons : []);
-      })
-      .catch(() => {
-        if (!cancelled) setSpots(SHOWCASE_SPOTS);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+const photoForSpot = (spot, index) => {
+  if (spot.image) return spot.image;
+  const name = (spot.name || '').toLowerCase();
+  if (name.includes('pilar')) return fortPilarPhoto;
+  if (name.includes('city hall')) return cityHallPhoto;
+  if (name.includes('paseo') || name.includes('vinta')) return VINTA_PHOTO;
+  return FALLBACK_PHOTOS[index % FALLBACK_PHOTOS.length];
+};
 
-  return (
-    <div className="lp-map-container">
-      <LakbayMap spots={spots} catchIcons={catchIcons} />
-    </div>
-  );
-}
-
-// ── Wave-shaped hill the hero model stands on ─────────────────────────────
-function DunePedestal({ id = 'hero' }) {
-  const main = `lpDuneMain-${id}`;
-  const side = `lpDuneSide-${id}`;
-  const grain = `lpGrain-${id}`;
-  return (
-    <svg className="lp-dunes" viewBox="0 0 1200 260" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
-      <defs>
-        <linearGradient id={main} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#5B8DEF" />
-          <stop offset="0.55" stopColor="#1D4ED8" />
-          <stop offset="1" stopColor="#0C2461" />
-        </linearGradient>
-        <linearGradient id={side} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#2F5FC4" />
-          <stop offset="1" stopColor="#08143C" />
-        </linearGradient>
-        <filter id={grain} x="0" y="0" width="100%" height="100%">
-          <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="7" result="noise" />
-          <feColorMatrix in="noise" type="saturate" values="0" result="mono" />
-          <feComponentTransfer in="mono" result="grain">
-            <feFuncA type="table" tableValues="0 0.18" />
-          </feComponentTransfer>
-          <feComposite in="grain" in2="SourceGraphic" operator="in" result="grainIn" />
-          <feBlend in="SourceGraphic" in2="grainIn" mode="multiply" />
-        </filter>
-      </defs>
-      <path d="M0 260 L0 190 C90 150 170 168 250 186 C330 204 360 210 420 214 L420 260 Z" fill={`url(#${side})`} filter={`url(#${grain})`} />
-      <path d="M780 260 L780 214 C850 206 900 186 980 170 C1060 154 1130 166 1200 186 L1200 260 Z" fill={`url(#${side})`} filter={`url(#${grain})`} />
-      <path
-        d="M230 260 C300 232 380 214 440 170 C490 132 520 70 600 62 C680 70 710 132 760 170 C820 214 900 232 970 260 Z"
-        fill={`url(#${main})`}
-        filter={`url(#${grain})`}
-      />
-      <path d="M520 104 C560 84 640 84 680 104" stroke="#DBEAFE" strokeOpacity="0.45" strokeWidth="2" fill="none" />
-    </svg>
-  );
-}
+// Circles in the dark "Visit" card: x/y = centre (%), s = diameter (% of width).
+const BUBBLES = [
+  { kind: 'photo', src: fortPilarPhoto, x: 6, y: 52, s: 17 },
+  { kind: 'photo', src: VINTA_PHOTO, x: 21, y: 16, s: 7 },
+  { kind: 'model', model: 0, x: 33, y: 60, s: 22 },
+  { kind: 'photo', src: cityHallPhoto, x: 46, y: 22, s: 7 },
+  { kind: 'model', model: 1, x: 51, y: 74, s: 12 },
+  { kind: 'photo', src: vintaArt, x: 60, y: 36, s: 9 },
+  { kind: 'model', model: 2, x: 73, y: 56, s: 17 },
+  { kind: 'photo', src: APP_PHOTO, x: 87, y: 20, s: 7 },
+  { kind: 'model', model: 3, x: 93, y: 74, s: 14 },
+  { kind: 'photo', src: VINTA_PHOTO, x: 42, y: 96, s: 6 },
+  { kind: 'photo', src: fortPilarPhoto, x: 64, y: 95, s: 6 },
+];
 
 const prefersReducedMotion = () => {
   try {
@@ -193,91 +150,37 @@ const prefersReducedMotion = () => {
   }
 };
 
-// ── Orbiting tiles: an ellipse of model thumbnails turning behind the hero ──
-function OrbitRing({ step, onPick, onHoverChange }) {
-  const ringRef = useRef(null);
-  const tileRefs = useRef([]);
-  const targetRef = useRef(-step * SLOT_DEG);
-
-  useEffect(() => {
-    targetRef.current = -step * SLOT_DEG;
-  }, [step]);
-
-  useEffect(() => {
-    const reduceMotion = prefersReducedMotion();
-    let angle = targetRef.current;
-    let frame = 0;
-    let rx = 0;
-    let ry = 0;
-    const measure = () => {
-      const hero = ringRef.current?.parentElement;
-      if (!hero) return;
-      const w = hero.clientWidth;
-      const h = hero.clientHeight;
-      rx = Math.min(w * (w < 720 ? 0.56 : 0.46), 660);
-      ry = h * (w < 720 ? 0.34 : 0.42);
-    };
-    measure();
-    window.addEventListener('resize', measure);
-
-    const draw = (time) => {
-      angle = reduceMotion ? targetRef.current : angle + (targetRef.current - angle) * 0.06;
-      tileRefs.current.forEach((tile, slot) => {
-        if (!tile) return;
-        const deg = slot * SLOT_DEG + angle;
-        const rad = (deg * Math.PI) / 180;
-        const depth = Math.cos(rad);
-        const bob = reduceMotion ? 0 : Math.sin(time / 900 + slot * 1.3) * 6;
-        const x = Math.sin(rad) * rx;
-        const y = -depth * ry + bob;
-        const scale = 0.78 + 0.22 * Math.max(depth, 0);
-        tile.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) rotate(${(deg * 0.55).toFixed(1)}deg) scale(${scale.toFixed(3)})`;
-        tile.style.opacity = depth < -0.45 ? '0' : depth > 0.93 ? '0.35' : '1';
-        tile.style.pointerEvents = depth < -0.45 ? 'none' : 'auto';
-      });
-      frame = requestAnimationFrame(draw);
-    };
-    frame = requestAnimationFrame(draw);
-    return () => {
-      cancelAnimationFrame(frame);
-      window.removeEventListener('resize', measure);
-    };
-  }, []);
-
-  const topSlot = ((step % RING_SLOTS) + RING_SLOTS) % RING_SLOTS;
-
+// The flowing white line drawn over photos, as in the hero of the reference.
+function Swoosh({ className = '' }) {
   return (
-    <div
-      ref={ringRef}
-      className="lp-orbit"
-      onMouseEnter={() => onHoverChange(true)}
-      onMouseLeave={() => onHoverChange(false)}
-    >
-      {Array.from({ length: RING_SLOTS }, (_, slot) => {
-        const model = MODELS[slot % MODELS.length];
-        return (
-          <button
-            key={slot}
-            ref={(el) => { tileRefs.current[slot] = el; }}
-            type="button"
-            className={`lp-orbit-tile ${slot === topSlot ? 'is-active' : ''}`}
-            onClick={() => onPick(slot)}
-            aria-label={`Show ${model.title}`}
-            tabIndex={slot < MODELS.length ? 0 : -1}
-          >
-            <model-viewer
-              src={model.src}
-              alt=""
-              camera-orbit="35deg 72deg auto"
-              interaction-prompt="none"
-              disable-zoom
-              disable-pan
-              style={{ width: '100%', height: '100%', backgroundColor: 'transparent', pointerEvents: 'none' }}
-            />
-          </button>
-        );
-      })}
-    </div>
+    <svg className={`lp-swoosh ${className}`} viewBox="0 0 1200 400" preserveAspectRatio="none" aria-hidden="true">
+      <path
+        d="M-40 330 C 160 300, 260 150, 380 170 C 500 190, 470 330, 380 320 C 290 310, 330 160, 560 130 C 790 100, 980 170, 1240 40"
+        vectorEffect="non-scaling-stroke"
+      />
+    </svg>
+  );
+}
+
+function ModelView({ src, alt, interactive = false, rotate = true, ...rest }) {
+  return (
+    <model-viewer
+      src={src}
+      alt={alt}
+      auto-rotate={rotate ? 'true' : undefined}
+      camera-controls={interactive ? 'true' : undefined}
+      disable-zoom={interactive ? undefined : true}
+      interaction-prompt="none"
+      shadow-intensity="1"
+      exposure="1.05"
+      style={{
+        width: '100%',
+        height: '100%',
+        backgroundColor: 'transparent',
+        pointerEvents: interactive ? 'auto' : 'none',
+      }}
+      {...rest}
+    />
   );
 }
 
@@ -293,18 +196,41 @@ export default function LandingPage({
 }) {
   const [isLoginModalOpen, setIsLoginModalOpen] = useState(initialLoginOpen);
   const [selectedRole, setSelectedRole] = useState('admin'); // 'admin' | 'tourist_guide'
-  const [ringStep, setRingStep] = useState(0);
-  const [isRingPaused, setIsRingPaused] = useState(false);
+  const [activeModelIndex, setActiveModelIndex] = useState(0);
+  const [isModelPaused, setIsModelPaused] = useState(false);
   const [openFaq, setOpenFaq] = useState(null);
-  const ringPausedRef = useRef(false);
-
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isSlowLogin, setIsSlowLogin] = useState(false);
 
-  const activeModelIndex = modelForStep(ringStep);
+  const [spots, setSpots] = useState([]);
+  const [catchIcons, setCatchIcons] = useState([]);
+  const [spotsState, setSpotsState] = useState('loading'); // loading | ready | offline
+  const [showAllPlaces, setShowAllPlaces] = useState(false);
+
   const activeModel = MODELS[activeModelIndex];
+  const isGuide = selectedRole === 'tourist_guide';
 
   useEffect(() => {
     authService.warmUp();
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    qrService.getPublicMap()
+      .then(({ data }) => {
+        if (cancelled) return;
+        setSpots(Array.isArray(data?.spots) ? data.spots : []);
+        setCatchIcons(Array.isArray(data?.catch_icons) ? data.catch_icons : []);
+        setSpotsState('ready');
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setSpots(SHOWCASE_SPOTS);
+        setSpotsState('offline');
+      });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   useEffect(() => {
@@ -316,45 +242,14 @@ export default function LandingPage({
     };
   }, [isLoggingIn]);
 
+  // Slowly cycle the featured 3D model unless the visitor is using it.
   useEffect(() => {
-    ringPausedRef.current = isRingPaused || isLoginModalOpen;
-  }, [isRingPaused, isLoginModalOpen]);
-
-  useEffect(() => {
-    const reduceMotion = prefersReducedMotion();
-    if (reduceMotion) return undefined;
+    if (prefersReducedMotion() || isModelPaused || isLoginModalOpen) return undefined;
     const timer = setInterval(() => {
-      if (!ringPausedRef.current && !document.hidden) setRingStep((s) => s + 1);
+      if (!document.hidden) setActiveModelIndex((i) => (i + 1) % MODELS.length);
     }, AUTO_ADVANCE_MS);
     return () => clearInterval(timer);
-  }, []);
-
-  // Turn the ring the short way round so the chosen slot lands at the top.
-  const goToSlot = (slot) => {
-    setRingStep((step) => {
-      const current = ((step % RING_SLOTS) + RING_SLOTS) % RING_SLOTS;
-      let delta = slot - current;
-      if (delta > RING_SLOTS / 2) delta -= RING_SLOTS;
-      if (delta < -RING_SLOTS / 2) delta += RING_SLOTS;
-      return step + delta;
-    });
-  };
-
-  const goToModel = (modelIdx) => {
-    setRingStep((step) => {
-      let best = step;
-      let bestDist = Infinity;
-      for (let delta = -RING_SLOTS / 2; delta <= RING_SLOTS / 2; delta += 1) {
-        if (modelForStep(step + delta) === modelIdx && Math.abs(delta) < bestDist) {
-          best = step + delta;
-          bestDist = Math.abs(delta);
-        }
-      }
-      return best;
-    });
-  };
-
-  const isGuide = selectedRole === 'tourist_guide';
+  }, [isModelPaused, isLoginModalOpen]);
 
   useEffect(() => {
     if (!isLoginModalOpen) return undefined;
@@ -370,559 +265,500 @@ export default function LandingPage({
     };
   }, [isLoginModalOpen]);
 
+  useEffect(() => {
+    if (!isMenuOpen) return undefined;
+    const onKey = (e) => {
+      if (e.key === 'Escape') setIsMenuOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [isMenuOpen]);
+
   const handleOpenAdminModal = (role = 'admin') => {
+    setIsMenuOpen(false);
     setSelectedRole(role);
     setIsLoginModalOpen(true);
     if (onGoToAdmin) onGoToAdmin();
   };
 
+  const stepModel = (delta) => {
+    setActiveModelIndex((i) => (i + delta + MODELS.length) % MODELS.length);
+  };
+
+  const openModel = (idx) => {
+    setActiveModelIndex(idx);
+    document.getElementById('models')?.scrollIntoView({ behavior: 'smooth' });
+  };
+
+  const visiblePlaces = showAllPlaces ? spots : spots.slice(0, PLACES_PREVIEW);
+  const placeCount = spotsState === 'ready' ? spots.length : null;
+  const mapPins = spots.slice(0, 3);
+
+  const navLinks = [
+    { href: '#places', label: 'Places' },
+    { href: '#models', label: '3D Artifacts' },
+    { href: '#map', label: 'Map' },
+    { href: '#how-it-works', label: 'How It Works' },
+    { href: '#faq', label: 'FAQ' },
+  ];
+
   return (
     <div className="lp-page">
-      {/* ── Hero: framed stage with the orbiting 3D artifacts ── */}
-      <section className="lp-hero" aria-label="LAKBAY 3D artifacts">
-        <div className="lp-hero-glow" />
+      <div className="lp-shell">
+        {/* ── Hero ── */}
+        <section className="lp-hero" aria-label="LAKBAY Zamboanga">
+          <img className="lp-hero-photo" src={cityHallPhoto} alt="" />
+          <div className="lp-hero-shade" />
+          <Swoosh className="lp-swoosh--hero" />
 
-        <header className="lp-topbar">
-          <a href="#" className="lp-brand">
-            <img src={lakbayLogo} alt="LAKBAY Logo" className="lp-brand-logo" />
-            <span className="lp-brand-name">lakbay</span>
-          </a>
-
-          <nav className="lp-pill-nav" aria-label="Sections">
-            <a href="#models">3D Artifacts</a>
-            <a href="#how-it-works">How It Works</a>
-            <a href="#map">Digital Twin</a>
-            <a href="#ecosystem">Ecosystem</a>
-            <a href="#faq">FAQ</a>
-          </nav>
-
-          <div className="lp-topbar-actions">
-            <button
-              type="button"
-              className="lp-chip-btn"
-              onClick={() => handleOpenAdminModal('admin')}
-            >
-              <ShieldCheck size={15} />
-              <span>Admin Portal</span>
-            </button>
-          </div>
-        </header>
-
-        <div className="lp-hero-kicker">
-          <Sparkles size={13} />
-          <span>CULTURAL HERITAGE &amp; AUGMENTED REALITY</span>
-        </div>
-
-        <OrbitRing step={ringStep} onPick={goToSlot} onHoverChange={setIsRingPaused} />
-
-        <DunePedestal />
-
-        <div className="lp-hero-stage">
-          <div key={activeModel.id} className="lp-hero-model">
-            <model-viewer
-              src={activeModel.src}
-              alt={activeModel.title}
-              auto-rotate="true"
-              rotation-per-second="18deg"
-              camera-controls="true"
-              disable-zoom
-              interaction-prompt="none"
-              shadow-intensity="1.4"
-              exposure="1.05"
-              style={{ width: '100%', height: '100%', backgroundColor: 'transparent' }}
-            />
-            <span className="lp-hero-model-name">{activeModel.short}</span>
-          </div>
-
-          <a href="#models" className="lp-hero-tag" aria-label={`Inspect ${activeModel.title}`}>
-            <span className="lp-hero-tag-num">#{String(activeModelIndex + 1).padStart(2, '0')}</span>
-            <Box size={18} />
-          </a>
-        </div>
-
-        <div className="lp-hero-bottom">
-          <p className="lp-hero-desc">
-            Step into the digital layer of Zamboanga City. LAKBAY merges Mapbox GPS,
-            3D AR visualization, and interactive cultural quests into one seamless
-            exploration app.
-          </p>
-
-          <h1 className="lp-hero-title">
-            Your Heritage, <span className="lp-title-accent">Fully Unlocked.</span>
-          </h1>
-
-          <div className="lp-hero-side">
-            <div className="lp-hero-cta-group">
-              <a href="#ecosystem" className="lp-cta-solid">
-                <Smartphone size={17} />
-                <span>Explore Ecosystem</span>
-              </a>
-              <a href="#models" className="lp-cta-line">
-                <span>Inspect 3D Artifacts</span>
-                <ArrowRight size={16} />
+          <header className="lp-nav">
+            <div className="lp-nav-left">
+              <button
+                type="button"
+                className="lp-nav-menu"
+                aria-expanded={isMenuOpen}
+                aria-controls="lp-menu"
+                onClick={() => setIsMenuOpen((o) => !o)}
+              >
+                {isMenuOpen ? <X size={16} /> : <span className="lp-burger" aria-hidden="true"><i /><i /></span>}
+                <span>Menu</span>
+              </button>
+              <a href="#" className="lp-nav-brand" aria-label="LAKBAY home">
+                <img src={lakbayLogo} alt="" />
+                <span>lakbay</span>
               </a>
             </div>
-            <div className="lp-hero-micro">
-              <span><CheckCircle2 size={14} /> National Museum Coordinates</span>
-              <span><CheckCircle2 size={14} /> Zero-Latency 3D WebGL</span>
+
+            <nav className="lp-nav-links" aria-label="Sections">
+              {navLinks.slice(0, 4).map((l) => (
+                <a key={l.href} href={l.href}>{l.label}</a>
+              ))}
+            </nav>
+
+            <div className="lp-nav-right">
+              <a href="#map" className="lp-nav-search">
+                <Search size={14} />
+                <span>Search</span>
+              </a>
+              <button type="button" className="lp-btn-dark lp-btn-sm" onClick={() => handleOpenAdminModal('admin')}>
+                Staff Portal
+              </button>
+            </div>
+
+            {isMenuOpen && (
+              <div id="lp-menu" className="lp-menu">
+                {navLinks.map((l) => (
+                  <a key={l.href} href={l.href} onClick={() => setIsMenuOpen(false)}>
+                    {l.label}
+                    <ArrowUpRight size={15} />
+                  </a>
+                ))}
+                <div className="lp-menu-actions">
+                  <button type="button" className="lp-btn-dark" onClick={() => handleOpenAdminModal('admin')}>
+                    <ShieldCheck size={15} /> Admin Portal
+                  </button>
+                  <button type="button" className="lp-btn-light" onClick={() => handleOpenAdminModal('tourist_guide')}>
+                    Tour Guide Login
+                  </button>
+                </div>
+              </div>
+            )}
+          </header>
+
+          <div className="lp-hero-body">
+            <h1 className="lp-hero-title">
+              Zamboanga
+              <span className="lp-hero-sub">Your Heritage, Fully Unlocked.</span>
+            </h1>
+            <div className="lp-hero-side">
+              <p>
+                Step into the digital layer of Zamboanga City. LAKBAY merges Mapbox GPS,
+                3D AR visualization, and interactive cultural quests into one seamless
+                exploration app.
+              </p>
+              <a href="#places" className="lp-btn-dark">Let&apos;s Go</a>
             </div>
           </div>
-        </div>
-      </section>
+        </section>
 
-      {/* ── Marquee Ribbon ── */}
-      <section className="lp-marquee" aria-label="Featured places">
-        <div className="lp-marquee-track">
-          {[1, 2].map((i) => (
-            <div key={i} className="lp-marquee-content" aria-hidden={i === 2}>
-              {MARQUEE_PLACES.map((place) => (
-                <span key={place} className="lp-marquee-item">
-                  {place}
-                  <span className="lp-marquee-star">✦</span>
+        {/* ── Intro + highlight cards ── */}
+        <section className="lp-card lp-intro">
+          <div className="lp-intro-head">
+            <span className="lp-label">LAKBAY Zamboanga</span>
+            <h2 className="lp-serif lp-h2">The Living Heritage of Zamboanga City</h2>
+            <p className="lp-muted">
+              We are bridging the gap between physical historical heritage and digital
+              innovation. LAKBAY transforms the historic architecture, cultural arts,
+              and sacred landmarks of Zamboanga City into a highly interactive, accessible,
+              and connected spatial experience.
+            </p>
+          </div>
+
+          <div className="lp-intro-grid">
+            <a href="#map" className="lp-tile lp-tile--map">
+              <span className="lp-tile-corner"><ArrowUpRight size={14} /></span>
+              <svg className="lp-tile-land" viewBox="0 0 200 260" aria-hidden="true">
+                <path d="M30 40 C70 10 120 30 150 60 C180 92 170 130 140 150 C110 170 120 210 90 230 C60 250 20 220 25 180 C30 140 0 120 10 90 C18 64 10 52 30 40 Z" />
+                <path d="M150 190 C165 180 185 188 186 204 C187 220 168 230 156 222 C144 214 140 198 150 190 Z" />
+              </svg>
+              {mapPins.map((spot, i) => (
+                <span key={spot.id} className={`lp-tile-pin lp-tile-pin--${i}`}>
+                  <MapPin size={14} />
+                  {spot.name.split(' ').slice(0, 2).join(' ')}
                 </span>
               ))}
-            </div>
-          ))}
-        </div>
-      </section>
+              <span className="lp-tile-foot">See a true location</span>
+            </a>
 
-      {/* ── Impact Metrics ── */}
-      <section className="lp-panel lp-panel--dark lp-metrics">
-        <div className="lp-metric">
-          <div className="lp-metric-number">30+</div>
-          <p className="lp-metric-label">Landmarks &amp; Cultural Spots</p>
-        </div>
-        <div className="lp-metric">
-          <div className="lp-metric-number">1,000+</div>
-          <p className="lp-metric-label">Interactive Cultural Quests</p>
-        </div>
-        <div className="lp-metric">
-          <div className="lp-metric-number">4</div>
-          <p className="lp-metric-label">Full-Scale 3D Artifacts</p>
-        </div>
-        <div className="lp-metric">
-          <div className="lp-metric-number lp-metric-accent">360°</div>
-          <p className="lp-metric-label">Spatial &amp; AR Walkthroughs</p>
-        </div>
-      </section>
+            <a href="#places" className="lp-tile lp-tile--photo">
+              <img src={fortPilarPhoto} alt="Fort Pilar from above" />
+              <span className="lp-tile-corner"><ArrowUpRight size={14} /></span>
+              <span className="lp-tile-stat">
+                <strong className="lp-serif">360°</strong>
+                <span>AR Walkthroughs</span>
+              </span>
+            </a>
 
-      {/* ── Heritage Showcase ── */}
-      <section className="lp-panel lp-panel--light lp-heritage">
-        <div className="lp-heritage-text">
-          <span className="lp-kicker">
-            <Globe size={13} />
-            CULTURAL TOURISM RESILIENCE
-          </span>
-          <h2 className="lp-heading">
-            Built exclusively for{' '}
-            <span className="lp-title-accent">Zamboanga City &amp; Western Mindanao.</span>
-          </h2>
-          <p className="lp-body">
-            We are bridging the gap between physical historical heritage and digital
-            innovation. LAKBAY transforms the historic architecture, cultural arts,
-            and sacred landmarks of Zamboanga City into a highly interactive, accessible,
-            and connected spatial experience.
-          </p>
-          <div className="lp-heritage-highlights">
-            <div className="lp-highlight">
-              <span className="lp-highlight-num">01</span>
-              <div>
-                <h4>Preserving Oral &amp; Visual Lore</h4>
-                <p>Validated trivia reviewed by licensed cultural tour guides and educators.</p>
+            <div className="lp-tile lp-tile--stat">
+              <div className="lp-avatars" aria-hidden="true">
+                {[guideLila, guideDante, guideSonya].map((src) => (
+                  <img key={src} src={src} alt="" />
+                ))}
               </div>
+              <div className="lp-tile-rating">
+                <Star size={18} fill="currentColor" />
+                <strong>{placeCount ?? '30+'}</strong>
+              </div>
+              <p className="lp-serif">Landmarks &amp; cultural spots to explore in Zamboanga</p>
             </div>
-            <div className="lp-highlight">
-              <span className="lp-highlight-num">02</span>
-              <div>
-                <h4>Gamified Explorer Rewards</h4>
-                <p>Daily streaks, explorer levels, and treasury coins for local merchant perks.</p>
+
+            <div
+              className="lp-tile lp-tile--model"
+              onMouseEnter={() => setIsModelPaused(true)}
+              onMouseLeave={() => setIsModelPaused(false)}
+            >
+              <div className="lp-tile-bars" aria-hidden="true">
+                {MODELS.map((m, i) => (
+                  <i key={m.id} className={i === activeModelIndex ? 'is-on' : ''} />
+                ))}
+              </div>
+              <div className="lp-tile-model-view" key={activeModel.id}>
+                <ModelView src={activeModel.src} alt={activeModel.title} interactive />
+              </div>
+              <div className="lp-tile-caption">
+                <span className="lp-serif">{activeModel.title}</span>
+                <small>{activeModel.subtitle}</small>
+              </div>
+              <div className="lp-tile-arrows">
+                <button type="button" onClick={() => stepModel(-1)} aria-label="Previous 3D artifact">
+                  <ChevronLeft size={16} />
+                </button>
+                <button type="button" onClick={() => stepModel(1)} aria-label="Next 3D artifact">
+                  <ChevronRight size={16} />
+                </button>
               </div>
             </div>
           </div>
-        </div>
+        </section>
 
-        <figure className="lp-heritage-photo">
-          <img src="/zamboanga.jpg" alt="Zamboanga City Vinta Heritage" />
-          <figcaption>⛵ Colorful Vintas of Paseo del Mar, Zamboanga City</figcaption>
-        </figure>
-      </section>
-
-      {/* ── How It Works ── */}
-      <section id="how-it-works" className="lp-panel lp-panel--dark lp-steps">
-        <div className="lp-section-head">
-          <h2 className="lp-heading">How It Works</h2>
-          <p className="lp-body">
-            Your physical journey, perfectly synced with your digital expedition log.
-          </p>
-        </div>
-
-        <div className="lp-steps-row">
-          <article className="lp-step-tile">
-            <span className="lp-step-icon"><Smartphone size={26} /></span>
-            <h3>1. Open the Scanner</h3>
-            <p>
-              Launch the LAKBAY mobile app and activate your camera to scan real-world target
-              exhibits, museum markers, and QR plaques.
-            </p>
-          </article>
-          <article className="lp-step-tile">
-            <span className="lp-step-icon"><Radio size={26} /></span>
-            <h3>2. Enter a Geofence</h3>
-            <p>
-              Walk into designated heritage zones across Zamboanga to trigger location-based
-              tales, proximity puzzles, and audio notes.
-            </p>
-          </article>
-          <article className="lp-step-tile">
-            <span className="lp-step-icon lp-step-icon--accent"><Sparkles size={26} /></span>
-            <h3>3. Unlock 3D Discoveries</h3>
-            <p>
-              Gain EXP, collect rare artifacts, answer historical quizzes, and inspect 3D
-              sculptures from any angle directly in AR.
-            </p>
-          </article>
-        </div>
-      </section>
-
-      {/* ── 3D Models Showcase ── */}
-      <section id="models" className="lp-panel lp-panel--light lp-models">
-        <div className="lp-section-head">
-          <span className="lp-kicker">
-            <Box size={13} />
-            INTERACTIVE AR ARTIFACTS
-          </span>
-          <h2 className="lp-heading">
-            True Spatial <span className="lp-title-accent">Understanding.</span>
-          </h2>
-          <p className="lp-body">
-            Don't just read about Zamboanga heritage—experience it. LAKBAY renders high-fidelity
-            3D models directly through the app. Rotate, zoom, and inspect cultural artifacts in 360°.
-          </p>
-        </div>
-
-        <div className="lp-model-showcase">
-          <div className="lp-model-stage">
-            <div className="lp-model-pills">
-              <span>{activeModel.category}</span>
-              <span className="is-gold">{activeModel.badge}</span>
+        {/* ── Places ── */}
+        <section id="places" className="lp-card lp-places">
+          <div className="lp-row-head">
+            <div>
+              <h2 className="lp-serif lp-h2">Places to discover</h2>
+              <p className="lp-muted">
+                Cultural spots registered in LAKBAY. Scan their markers, open AR exhibits, or catch their models in the app.
+              </p>
             </div>
+            {spots.length > PLACES_PREVIEW && (
+              <button type="button" className="lp-btn-light" onClick={() => setShowAllPlaces((v) => !v)}>
+                {showAllPlaces ? 'Show fewer' : `View all ${spots.length}`}
+              </button>
+            )}
+          </div>
 
-            <model-viewer
-              src={activeModel.src}
-              alt={activeModel.title}
-              auto-rotate="true"
-              camera-controls="true"
-              shadow-intensity="1.5"
-              exposure="1.0"
-              style={{ width: '100%', height: '100%', backgroundColor: 'transparent' }}
-            />
+          <div className="lp-places-grid">
+            {spotsState === 'loading'
+              ? [0, 1, 2, 3].map((i) => <div key={i} className="lp-place lp-place--skeleton" aria-hidden="true"><div /><b /><i /></div>)
+              : visiblePlaces.map((spot, i) => (
+                <article key={spot.id} className="lp-place">
+                  <div className="lp-place-photo">
+                    <img src={photoForSpot(spot, i)} alt={spot.name} loading="lazy" />
+                    {(spot.feature_types || []).length > 0 && (
+                      <div className="lp-place-tags">
+                        {spot.feature_types.map((f) => (
+                          <span key={f}>{FEATURE_LABELS[f] || f}</span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                  <h3 className="lp-serif">{spot.name}</h3>
+                  <p>{spot.description || spot.location_name}</p>
+                </article>
+              ))}
+          </div>
+          {spotsState === 'ready' && spots.length === 0 && (
+            <p className="lp-muted lp-empty">New places are being added. Check back soon.</p>
+          )}
+        </section>
 
-            <div className="lp-spin-prompt">
-              <RotateCw size={14} />
-              <span>Fully Interactive — Click &amp; Drag to Rotate 360° • Pinch / Scroll to Zoom</span>
+        {/* ── Visit (dark, model bubbles) ── */}
+        <section className="lp-visit" aria-label="3D artifacts and places">
+          <div className="lp-visit-head">
+            <h2 className="lp-serif lp-h2">Visit Zamboanga with us</h2>
+            <p>
+              Let LAKBAY guide you through the city. Unlock the stories of its landmarks and
+              bring its heritage to life in 3D, right in your hand.
+            </p>
+            <div className="lp-visit-pills">
+              <a href="#map" className="lp-btn-light lp-btn-sm">Let&apos;s Go</a>
+              <span className="lp-pill-glass">{MODELS.length} 3D Artifacts</span>
             </div>
           </div>
 
-          <div className="lp-model-info">
-            <span className="lp-model-id">CATALOG ARTIFACT #{activeModelIndex + 1}</span>
-            <h3 className="lp-model-title">{activeModel.title}</h3>
-            <p className="lp-model-subtitle">{activeModel.subtitle}</p>
-            <p className="lp-body">{activeModel.desc}</p>
+          <div className="lp-bubbles">
+            {BUBBLES.map((b, i) => {
+              const style = { left: `${b.x}%`, top: `${b.y}%`, width: `${b.s}%`, animationDelay: `${(i % 5) * -1.3}s` };
+              if (b.kind === 'model') {
+                const m = MODELS[b.model];
+                return (
+                  <button
+                    key={i}
+                    type="button"
+                    className="lp-bubble lp-bubble--model"
+                    style={style}
+                    onClick={() => openModel(b.model)}
+                    aria-label={`Explore ${m.title} in 3D`}
+                  >
+                    <ModelView src={m.src} alt="" />
+                  </button>
+                );
+              }
+              return (
+                <span key={i} className="lp-bubble" style={style} aria-hidden="true">
+                  <img src={b.src} alt="" loading="lazy" />
+                </span>
+              );
+            })}
+          </div>
+        </section>
 
-            <dl className="lp-model-meta">
-              <div>
-                <dt>Artifact Class:</dt>
-                <dd>{activeModel.category}</dd>
-              </div>
-              <div>
-                <dt>Curator Notes:</dt>
-                <dd>{activeModel.details}</dd>
-              </div>
-              <div>
-                <dt>Interactive Mode:</dt>
-                <dd className="is-live">WebGL 3D &amp; Native Mobile AR</dd>
-              </div>
-            </dl>
-
-            <div className="lp-model-select-label">Select 3D Artifact:</div>
-            <div className="lp-model-select">
-              {MODELS.map((item, idx) => (
+        {/* ── 3D Artifacts explorer ── */}
+        <section id="models" className="lp-card lp-models">
+          <div className="lp-row-head">
+            <div>
+              <h2 className="lp-serif lp-h2">Discover the 3D artifacts</h2>
+              <p className="lp-muted">Rotate, zoom, and inspect Zamboanga&apos;s heritage in 360°.</p>
+            </div>
+            <div className="lp-tabs" role="tablist" aria-label="3D artifacts">
+              {MODELS.map((m, idx) => (
                 <button
-                  key={item.id}
+                  key={m.id}
                   type="button"
+                  role="tab"
+                  aria-selected={activeModelIndex === idx}
                   className={activeModelIndex === idx ? 'is-active' : ''}
-                  onClick={() => goToModel(idx)}
+                  onClick={() => setActiveModelIndex(idx)}
                 >
-                  <span className="lp-select-num">{idx + 1}</span>
-                  <span className="lp-select-text">
-                    <span className="lp-select-name">{item.title}</span>
-                    <span className="lp-select-cat">{item.category}</span>
-                  </span>
+                  {m.short}
                 </button>
               ))}
             </div>
           </div>
-        </div>
 
-        <div className="lp-model-cards">
-          {MODELS.map((m, idx) => (
-            <button
-              key={m.id}
-              type="button"
-              className={`lp-model-card ${activeModelIndex === idx ? 'is-active' : ''}`}
-              onClick={() => goToModel(idx)}
-            >
-              <span className="lp-model-card-view">
-                <model-viewer
-                  src={m.src}
-                  alt={m.title}
-                  auto-rotate="true"
-                  interaction-prompt="none"
-                  style={{ width: '100%', height: '100%', backgroundColor: 'transparent', pointerEvents: 'none' }}
-                />
-              </span>
-              <span className="lp-model-card-body">
-                <span className="lp-model-card-cat">{m.category}</span>
-                <span className="lp-model-card-title">{m.title}</span>
-                <span className="lp-model-card-desc">{m.subtitle}</span>
-                <span className="lp-model-card-link">
-                  Inspect 3D Artifact <ArrowRight size={13} />
-                </span>
-              </span>
-            </button>
-          ))}
-        </div>
-      </section>
-
-      {/* ── Digital Twin Map ── */}
-      <section id="map" className="lp-panel lp-panel--dark lp-map-panel">
-        <div className="lp-section-head">
-          <span className="lp-kicker">
-            <MapPin size={13} />
-            HIGH-PRECISION GEOFENCING
-          </span>
-          <h2 className="lp-heading">The Digital Twin.</h2>
-          <p className="lp-body">
-            Navigate a living 3D replica of Zamboanga City. Experience real-time GPS
-            pathfinding, cultural spot highlights, and active geofence boundaries powered by Mapbox.
-          </p>
-        </div>
-
-        <MapSection />
-      </section>
-
-      {/* ── Two Interfaces. One Ecosystem. ── */}
-      <section id="ecosystem" className="lp-panel lp-panel--light lp-ecosystem">
-        <div className="lp-section-head">
-          <h2 className="lp-heading">
-            Two Interfaces. <span className="lp-title-accent">One Connected Ecosystem.</span>
-          </h2>
-          <p className="lp-body">
-            Unified infrastructure designed for on-the-ground exploration and cloud administrative command.
-          </p>
-        </div>
-
-        <div className="lp-eco-grid">
-          <div className="lp-eco-card lp-eco-card--mobile">
-            <div className="lp-eco-copy">
-              <span className="lp-eco-tag">
-                <Smartphone size={16} />
-                FOR TOURISTS, STUDENTS &amp; EXPLORERS
-              </span>
-              <h3 className="lp-eco-title">The Mobile Application</h3>
-              <p className="lp-eco-desc">
-                Turn your smartphone into a magic lens. Built with React Native &amp; Expo for
-                immersive cultural discovery, live navigation, and interactive trivia.
-              </p>
-
-              <ul className="lp-eco-features">
-                <li>
-                  <span className="lp-feat-icon"><Compass size={18} /></span>
-                  <div>
-                    <h4>Live Mapbox Geolocation</h4>
-                    <p>Turn-by-turn routing to historical sites and museum wings across Zamboanga.</p>
-                  </div>
-                </li>
-                <li>
-                  <span className="lp-feat-icon"><Sparkles size={18} /></span>
-                  <div>
-                    <h4>Steady AR Exhibit Scanners</h4>
-                    <p>Touch-enabled 360° swipe rotation, multi-touch pinch zoom, and artifact inspect HUD.</p>
-                  </div>
-                </li>
-                <li>
-                  <span className="lp-feat-icon"><Award size={18} /></span>
-                  <div>
-                    <h4>Gamified Expedition Log</h4>
-                    <p>Collect rare mythical badges, maintain daily streaks, and climb community rankings.</p>
-                  </div>
-                </li>
-              </ul>
-            </div>
-
-            <div className="lp-phone">
-              <div className="lp-phone-notch" />
-              <img src="/mobilepicture.jpg" alt="LAKBAY Mobile Interactive Map" />
-            </div>
-          </div>
-
-          <div className="lp-eco-card lp-eco-card--web">
-            <div className="lp-eco-copy">
-              <span className="lp-eco-tag">
-                <ShieldCheck size={16} />
-                FOR ADMINISTRATORS &amp; TOUR GUIDES
-              </span>
-              <h3 className="lp-eco-title">The Staff Web Portal</h3>
-              <p className="lp-eco-desc">
-                A unified desktop command center for monitoring historical data, verifying
-                educational trivia, and managing merchant promotions from anywhere.
-              </p>
-
-              <ul className="lp-eco-features">
-                <li>
-                  <span className="lp-feat-icon"><Layers size={18} /></span>
-                  <div>
-                    <h4>Cultural Spot &amp; 3D Target Management</h4>
-                    <p>Upload lightweight .glb models, set coordinates, and curate historical descriptions.</p>
-                  </div>
-                </li>
-                <li>
-                  <span className="lp-feat-icon"><CheckCircle2 size={18} /></span>
-                  <div>
-                    <h4>Tour Guide Trivia Moderation</h4>
-                    <p>Certified local guides review and calibrate AI trivia questions for authentic accuracy.</p>
-                  </div>
-                </li>
-                <li>
-                  <span className="lp-feat-icon"><Globe size={18} /></span>
-                  <div>
-                    <h4>Live Real-Time Analytics</h4>
-                    <p>Monitor visitor traffic, scan density heatmaps, and merchant coin promotions.</p>
-                  </div>
-                </li>
-              </ul>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* ── Bento Features ── */}
-      <section className="lp-bento">
-        <div className="lp-panel lp-panel--dark lp-bento-main">
-          <MapPin className="lp-bento-watermark" size={240} strokeWidth={1} aria-hidden="true" />
-          <span className="lp-kicker">PROXIMITY ENGINE</span>
-          <h3 className="lp-heading">
-            Walk inside. <br />
-            Unlock the landmark.
-          </h3>
-          <p className="lp-body">
-            No manual check-ins needed. LAKBAY utilizes calibrated GPS geofences. Cross
-            the perimeter of Fort Pilar or City Hall, and your device automatically unlocks
-            exclusive historical trivia and 3D artifacts.
-          </p>
-        </div>
-
-        <div className="lp-panel lp-panel--gold lp-bento-aside">
-          <Award size={34} />
-          <span className="lp-kicker">EXPLORER GUILD</span>
-          <h3 className="lp-bento-title">Climb the Leaderboard</h3>
-          <p className="lp-body">
-            Complete cultural quests, maintain daily login streaks, and earn EXP to advance
-            from Novice Scout to Grand Curator.
-          </p>
-
-          <div className="lp-rank-card">
-            <div className="lp-rank-row">
-              <span>CURRENT RANK:</span>
-              <strong>VINTA NAVIGATOR (Lv. 4)</strong>
-            </div>
-            <div className="lp-progress">
-              <div className="lp-progress-fill" style={{ width: '80%' }} />
-            </div>
-            <div className="lp-rank-row lp-rank-foot">
-              <span>1,450 / 1,800 EXP</span>
-              <strong>+350 EXP Next Tier</strong>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* ── Frequently Asked Questions ── */}
-      <section id="faq" className="lp-panel lp-panel--light lp-faq">
-        <div className="lp-section-head lp-faq-head">
-          <h2 className="lp-heading">Frequently Asked Questions</h2>
-          <p className="lp-body">
-            Everything you need to know about experiencing and managing LAKBAY.
-          </p>
-        </div>
-
-        <div className="lp-faq-list">
-          {FAQS.map((faq, idx) => {
-            const isOpen = openFaq === idx;
-            return (
-              <div key={faq.q} className={`lp-faq-item ${isOpen ? 'open' : ''}`}>
-                <button
-                  type="button"
-                  className="lp-faq-question"
-                  aria-expanded={isOpen}
-                  onClick={() => setOpenFaq(isOpen ? null : idx)}
-                >
-                  <span>{faq.q}</span>
-                  <ChevronDown size={20} className="lp-faq-chevron" />
-                </button>
-                {isOpen && <div className="lp-faq-answer">{faq.a}</div>}
+          <div
+            className="lp-models-body"
+            onMouseEnter={() => setIsModelPaused(true)}
+            onMouseLeave={() => setIsModelPaused(false)}
+          >
+            <div className="lp-models-stage">
+              <div className="lp-models-pills">
+                <span>{activeModel.category}</span>
+                <span className="is-dark">{activeModel.badge}</span>
               </div>
-            );
-          })}
-        </div>
-      </section>
+              <div className="lp-models-view" key={activeModel.id}>
+                <ModelView src={activeModel.src} alt={activeModel.title} interactive />
+              </div>
+              <div className="lp-spin-prompt">
+                <RotateCw size={13} />
+                <span>Drag to rotate 360° · Pinch or scroll to zoom</span>
+              </div>
+            </div>
 
-      {/* ── CTA Banner ── */}
-      <section className="lp-panel lp-panel--dark lp-cta">
-        <DunePedestal id="cta" />
-        <div className="lp-cta-inner">
-          <h2 className="lp-cta-title">Ready to explore the digital heritage of Zamboanga?</h2>
-          <p className="lp-body">
-            The ultimate cultural mapping, spatial 3D visualization, and quest system is live.
-          </p>
-          <div className="lp-cta-buttons">
-            <button
-              type="button"
-              className="lp-cta-solid lp-cta-solid--light"
-              onClick={() => handleOpenAdminModal('admin')}
-            >
-              <ShieldCheck size={18} />
-              <span>Launch Admin Portal</span>
-            </button>
-            <button
-              type="button"
-              className="lp-cta-line lp-cta-line--light"
-              onClick={() => handleOpenAdminModal('tourist_guide')}
-            >
-              <span>Tour Guide Login →</span>
-            </button>
+            <div className="lp-models-info">
+              <span className="lp-label">Catalog Artifact #{activeModelIndex + 1}</span>
+              <h3 className="lp-serif">{activeModel.title}</h3>
+              <p className="lp-models-subtitle">{activeModel.subtitle}</p>
+              <p className="lp-muted">{activeModel.desc}</p>
+              <dl className="lp-models-meta">
+                <div>
+                  <dt>Artifact Class</dt>
+                  <dd>{activeModel.category}</dd>
+                </div>
+                <div>
+                  <dt>Curator Notes</dt>
+                  <dd>{activeModel.details}</dd>
+                </div>
+                <div>
+                  <dt>Interactive Mode</dt>
+                  <dd>WebGL 3D &amp; Native Mobile AR</dd>
+                </div>
+              </dl>
+              <div className="lp-models-nav">
+                <button type="button" className="lp-round" onClick={() => stepModel(-1)} aria-label="Previous 3D artifact">
+                  <ChevronLeft size={17} />
+                </button>
+                <button type="button" className="lp-round" onClick={() => stepModel(1)} aria-label="Next 3D artifact">
+                  <ChevronRight size={17} />
+                </button>
+              </div>
+            </div>
           </div>
-        </div>
-      </section>
+        </section>
 
-      {/* ── Footer ── */}
-      <footer className="lp-footer">
-        <div className="lp-footer-left">
-          <img src={lakbayLogo} alt="LAKBAY Logo" className="lp-footer-logo" />
-          <div>
-            <span className="lp-footer-brand">LAKBAY Zamboanga</span>
-            <p className="lp-footer-sub">
-              Official Augmented Reality Cultural Tourism Platform
+        {/* ── Map ── */}
+        <section id="map" className="lp-card lp-map">
+          <div className="lp-row-head">
+            <div>
+              <h2 className="lp-serif lp-h2">The Digital Twin</h2>
+              <p className="lp-muted">
+                Navigate a living 3D replica of Zamboanga City. Search places, follow cultural
+                spot highlights, and see where every 3D model waits, powered by Mapbox.
+              </p>
+            </div>
+            <span className="lp-label lp-label--pill"><MapPin size={13} /> Live places map</span>
+          </div>
+          <div className="lp-map-frame">
+            <LakbayMap spots={spots} catchIcons={catchIcons} />
+          </div>
+        </section>
+
+        {/* ── How it works ── */}
+        <section id="how-it-works" className="lp-card lp-steps">
+          <div className="lp-row-head">
+            <div>
+              <h2 className="lp-serif lp-h2">How it works</h2>
+              <p className="lp-muted">Your physical journey, perfectly synced with your digital expedition log.</p>
+            </div>
+          </div>
+          <div className="lp-steps-grid">
+            {[
+              { icon: Smartphone, title: 'Open the Scanner', text: 'Launch the LAKBAY mobile app and activate your camera to scan real-world target exhibits, museum markers, and QR plaques.' },
+              { icon: Radio, title: 'Walk inside a landmark', text: 'No manual check-ins needed. Cross the perimeter of Fort Pilar or City Hall and your device unlocks its stories, trivia, and 3D artifacts.' },
+              { icon: Sparkles, title: 'Unlock 3D discoveries', text: 'Gain EXP, collect rare artifacts, answer historical quizzes, and inspect 3D sculptures from any angle directly in AR.' },
+              { icon: Award, title: 'Climb the leaderboard', text: 'Complete cultural quests, keep daily streaks, and earn EXP to advance from Novice Scout to Grand Curator.' },
+            ].map(({ icon: Icon, title, text }, i) => (
+              <article key={title} className="lp-step">
+                <div className="lp-step-top">
+                  <span className="lp-serif lp-step-num">{String(i + 1).padStart(2, '0')}</span>
+                  <span className="lp-step-icon"><Icon size={18} /></span>
+                </div>
+                <h3 className="lp-serif">{title}</h3>
+                <p>{text}</p>
+              </article>
+            ))}
+          </div>
+        </section>
+
+        {/* ── Ecosystem (collage) ── */}
+        <section id="ecosystem" className="lp-card lp-eco">
+          <Swoosh className="lp-swoosh--eco" />
+          <div className="lp-eco-copy">
+            <h2 className="lp-serif lp-h2">Two interfaces, one connected ecosystem</h2>
+            <p className="lp-muted">
+              Built for on-the-ground exploration and for the people who curate it.
             </p>
-          </div>
-        </div>
 
-        <div className="lp-footer-right">
-          <span>© {new Date().getFullYear()} LAKBAY. Western Mindanao State University.</span>
-          <span className="lp-footer-pipe">|</span>
-          <span>National Museum of the Philippines – Zamboanga</span>
-        </div>
-      </footer>
+            <div className="lp-eco-lists">
+              <div>
+                <span className="lp-label"><Smartphone size={13} /> The mobile app</span>
+                <ul>
+                  <li><Compass size={15} /> Live Mapbox routing to historical sites and museum wings</li>
+                  <li><Sparkles size={15} /> Steady AR exhibit scanner with 360° inspection</li>
+                  <li><Award size={15} /> Badges, daily streaks, and community rankings</li>
+                </ul>
+              </div>
+              <div>
+                <span className="lp-label"><ShieldCheck size={13} /> The staff web portal</span>
+                <ul>
+                  <li><Layers size={15} /> Manage cultural spots, 3D targets, and QR markers</li>
+                  <li><CheckCircle2 size={15} /> Tour guides review and approve AI trivia</li>
+                  <li><Globe size={15} /> Live analytics, reports, and promotions</li>
+                </ul>
+              </div>
+            </div>
+
+            <button type="button" className="lp-btn-dark" onClick={() => handleOpenAdminModal('admin')}>
+              Staff Portal <ArrowRight size={15} />
+            </button>
+          </div>
+
+          <div className="lp-collage" aria-hidden="true">
+            <img className="lp-collage-main" src={VINTA_PHOTO} alt="" />
+            <img className="lp-collage-top" src={APP_PHOTO} alt="" />
+            <img className="lp-collage-bottom" src={fortPilarPhoto} alt="" />
+          </div>
+        </section>
+
+        {/* ── FAQ ── */}
+        <section id="faq" className="lp-card lp-faq">
+          <div className="lp-faq-head">
+            <h2 className="lp-serif lp-h2">Frequently asked questions</h2>
+            <p className="lp-muted">Everything you need to know about experiencing and managing LAKBAY.</p>
+          </div>
+          <div className="lp-faq-list">
+            {FAQS.map((faq, idx) => {
+              const isOpen = openFaq === idx;
+              return (
+                <div key={faq.q} className={`lp-faq-item ${isOpen ? 'open' : ''}`}>
+                  <button
+                    type="button"
+                    className="lp-faq-question"
+                    aria-expanded={isOpen}
+                    onClick={() => setOpenFaq(isOpen ? null : idx)}
+                  >
+                    <span>{faq.q}</span>
+                    <ChevronDown size={18} className="lp-faq-chevron" />
+                  </button>
+                  {isOpen && <div className="lp-faq-answer">{faq.a}</div>}
+                </div>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* ── CTA ── */}
+        <section className="lp-cta">
+          <img src={VINTA_PHOTO} alt="" className="lp-cta-photo" />
+          <div className="lp-cta-inner">
+            <h2 className="lp-serif lp-h2">Ready to explore the digital heritage of Zamboanga?</h2>
+            <p>The cultural mapping, 3D visualization, and quest system is live.</p>
+            <div className="lp-visit-pills">
+              <button type="button" className="lp-btn-light" onClick={() => handleOpenAdminModal('admin')}>
+                <ShieldCheck size={15} /> Launch Admin Portal
+              </button>
+              <button type="button" className="lp-pill-glass" onClick={() => handleOpenAdminModal('tourist_guide')}>
+                Tour Guide Login <ArrowRight size={14} />
+              </button>
+            </div>
+          </div>
+        </section>
+
+        {/* ── Footer ── */}
+        <footer className="lp-footer">
+          <div className="lp-footer-left">
+            <img src={lakbayLogo} alt="LAKBAY Logo" />
+            <div>
+              <strong className="lp-serif">LAKBAY Zamboanga</strong>
+              <p>Official Augmented Reality Cultural Tourism Platform</p>
+            </div>
+          </div>
+          <div className="lp-footer-right">
+            <span>© {new Date().getFullYear()} LAKBAY. Western Mindanao State University.</span>
+            <span>National Museum of the Philippines – Zamboanga</span>
+          </div>
+        </footer>
+      </div>
 
       {/* ── Staff sign-in (Administrators & Tour Guides) ── */}
       {isLoginModalOpen && (
