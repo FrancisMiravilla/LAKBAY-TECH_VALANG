@@ -172,3 +172,23 @@ def test_trivia_check(player, question):
 
 def test_old_gemini_route_removed(db):
     assert _client().post('/api/quiz/generate/', {}).status_code == 404
+
+
+# --- Only reviewer-approved trivia reaches tourists ---
+
+def test_unapproved_trivia_never_served(player, spot):
+    for status in ('pending', 'rejected'):
+        TriviaQuestion.objects.create(
+            spot=spot, question=f'{status}?', choices=['a', 'b', 'c', 'd'], correct_index=0, status=status,
+        )
+    res = _client(player).get(f'/api/qr/spots/{spot.id}/trivia/')
+    assert res.status_code == 200
+    assert res.data['questions'] == []
+
+
+def test_approved_trivia_served_alone(player, spot, question):
+    TriviaQuestion.objects.create(
+        spot=spot, question='pending?', choices=['a', 'b', 'c', 'd'], correct_index=0, status='pending',
+    )
+    res = _client(player).get(f'/api/qr/spots/{spot.id}/trivia/')
+    assert [q['id'] for q in res.data['questions']] == [question.id]

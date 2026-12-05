@@ -278,11 +278,8 @@ class SpotTriviaView(APIView):
                 'message': 'You already took this quiz.',
             }, status=status.HTTP_200_OK)
 
+        # Only reviewer-approved questions ever reach tourists.
         all_questions = list(TriviaQuestion.objects.filter(spot=spot, status='approved'))
-
-        if not all_questions:
-            # Fallback to any questions created for this spot if approved filter is empty
-            all_questions = list(TriviaQuestion.objects.filter(spot=spot))
 
         if not all_questions:
             return Response({
@@ -931,10 +928,8 @@ class IconTriviaView(APIView):
 
     def get(self, request, icon_id):
         icon = get_object_or_404(CulturalIcon, pk=icon_id)
+        # Only reviewer-approved questions ever reach tourists.
         all_questions = list(TriviaQuestion.objects.filter(icon=icon, status='approved'))
-
-        if not all_questions:
-            all_questions = list(TriviaQuestion.objects.filter(icon=icon))
 
         if not all_questions:
             return Response({
