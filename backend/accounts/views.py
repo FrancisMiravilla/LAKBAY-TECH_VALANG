@@ -17,6 +17,11 @@ from .serializers import (
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
 from . import cosmetics
+from .permissions import IsAdminRole
+from .throttles import XPAdjustThrottle
+
+MIN_XP_DELTA = -50
+MAX_XP_DELTA = 500
 
 User = get_user_model()
 
@@ -328,14 +333,23 @@ class AdjustUserXPView(APIView):
     """
     POST: {"delta": 10} or {"delta": -5}
     Adjusts user's XP score, never going below 0.
+    The largest real award is a Catch spot (catch_xp_reward max 500); the
+    biggest loss is a wrong quiz answer (-5).
     """
     permission_classes = [permissions.IsAuthenticated]
+    throttle_classes = [XPAdjustThrottle]
 
     def post(self, request):
         try:
             delta = int(request.data.get('delta', 0))
         except (ValueError, TypeError):
             return Response({'error': 'Valid integer delta is required'}, status=status.HTTP_400_BAD_REQUEST)
+
+        if not MIN_XP_DELTA <= delta <= MAX_XP_DELTA:
+            return Response(
+                {'error': f'XP change must be between {MIN_XP_DELTA} and {MAX_XP_DELTA}.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
 
         user = request.user
         new_xp = max(0, user.xp + delta)
@@ -351,7 +365,7 @@ class AdjustUserXPView(APIView):
 
 class UserListView(APIView):
     """Admin-only: list all non-staff registered users."""
-    permission_classes = [permissions.IsAdminUser]
+    permission_classes = [IsAdminRole]
 
     def get(self, request):
         users = User.objects.filter(is_staff=False).order_by('-date_joined')
@@ -375,7 +389,7 @@ class UserListView(APIView):
 
 class ToggleUserStatusView(APIView):
     """Admin-only: activate or suspend a user."""
-    permission_classes = [permissions.IsAdminUser]
+    permission_classes = [IsAdminRole]
 
     def patch(self, request, user_id):
         try:

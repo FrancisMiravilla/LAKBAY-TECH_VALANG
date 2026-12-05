@@ -14,6 +14,7 @@ from rest_framework.permissions import IsAuthenticated, AllowAny
 from rest_framework.decorators import action
 from django.utils import timezone
 from qr_scan.reviews import ReviewView
+from accounts.permissions import is_admin
 from . import lifecycle
 from .models import Wallet, CoinBundle, UserPromotion, Transaction, AppSetting, PromotionReview
 from .serializers import WalletSerializer, CoinBundleSerializer, UserPromotionSerializer, AppSettingSerializer
@@ -42,7 +43,7 @@ class CoinBundleViewSet(viewsets.ModelViewSet):
         
     def check_permissions(self, request):
         super().check_permissions(request)
-        if request.method not in ['GET'] and not request.user.is_staff:
+        if request.method not in ['GET'] and not is_admin(request.user):
             self.permission_denied(request, message="Not authorized.")
 
 class AppSettingViewSet(viewsets.ModelViewSet):
@@ -57,7 +58,7 @@ class AppSettingViewSet(viewsets.ModelViewSet):
         
     def check_permissions(self, request):
         super().check_permissions(request)
-        if request.method not in ['GET'] and not request.user.is_staff:
+        if request.method not in ['GET'] and not is_admin(request.user):
             self.permission_denied(request, message="Not authorized.")
 
 class UserPromotionViewSet(viewsets.ModelViewSet):
@@ -68,7 +69,7 @@ class UserPromotionViewSet(viewsets.ModelViewSet):
     def get_queryset(self):
         lifecycle.expire_overdue()
         # Admin can see all, normal user sees only theirs or published ones
-        if self.request.user.is_staff:
+        if is_admin(self.request.user):
             return UserPromotion.objects.all().order_by('-created_at')
 
         # In a real scenario, you'd likely return Published ones + the user's own ones
@@ -89,7 +90,7 @@ class UserPromotionViewSet(viewsets.ModelViewSet):
     @action(detail=True, methods=['post'], permission_classes=[IsAuthenticated])
     def remind(self, request, pk=None):
         """Admin: manually remind the owner that the promotion is expiring (or expired)."""
-        if not request.user.is_staff:
+        if not is_admin(request.user):
             return Response({"detail": "Not authorized."}, status=status.HTTP_403_FORBIDDEN)
         promotion = self.get_object()
         if promotion.status not in ('PUBLISHED', 'EXPIRED'):
@@ -125,7 +126,7 @@ class UserPromotionViewSet(viewsets.ModelViewSet):
 
     @action(detail=True, methods=['post'], permission_classes=[IsAuthenticated])
     def approve(self, request, pk=None):
-        if not request.user.is_staff:
+        if not is_admin(request.user):
             return Response({"detail": "Not authorized."}, status=status.HTTP_403_FORBIDDEN)
         
         promotion = self.get_object()
@@ -135,7 +136,7 @@ class UserPromotionViewSet(viewsets.ModelViewSet):
 
     @action(detail=True, methods=['post'], permission_classes=[IsAuthenticated])
     def reject(self, request, pk=None):
-        if not request.user.is_staff:
+        if not is_admin(request.user):
             return Response({"detail": "Not authorized."}, status=status.HTTP_403_FORBIDDEN)
         
         reason = request.data.get('reason', 'No reason provided.')
@@ -398,6 +399,13 @@ class VerifyPromotionPaymentView(views.APIView):
             return Response({"paid": False, "error": str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 
+def simulation_allowed():
+    """Fake payments only while PayMongo runs on test keys (or in local DEBUG)."""
+    if getattr(settings, 'DEBUG', False):
+        return True
+    return str(getattr(settings, 'PAYMONGO_SECRET_KEY', '')).startswith('sk_test_')
+
+
 class SimulateTestPaymentView(views.APIView):
     """
     Development/Demo helper:
@@ -406,11 +414,13 @@ class SimulateTestPaymentView(views.APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request):
+        if not simulation_allowed():
+            return Response({"error": "Payment simulation is disabled."}, status=status.HTTP_403_FORBIDDEN)
         payment_intent_id = request.data.get('payment_intent_id')
         if not payment_intent_id:
             return Response({"error": "payment_intent_id is required"}, status=status.HTTP_400_BAD_REQUEST)
 
-        tx = Transaction.objects.filter(paymongo_payment_intent_id=payment_intent_id).first()
+        tx = Transaction.objects.filter(paymongo_payment_intent_id=payment_intent_id, user=request.user).first()
         if tx:
             tx.status = 'PAID'
             tx.save(update_fields=['status', 'updated_at'])
@@ -584,6 +594,8 @@ class SimulateTestBundlePaymentView(views.APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request):
+        if not simulation_allowed():
+            return Response({"error": "Payment simulation is disabled."}, status=status.HTTP_403_FORBIDDEN)
         payment_intent_id = request.data.get('payment_intent_id')
         if not payment_intent_id:
             return Response({"error": "payment_intent_id is required"}, status=status.HTTP_400_BAD_REQUEST)
@@ -591,7 +603,9 @@ class SimulateTestBundlePaymentView(views.APIView):
         coins_added = 0
         current_balance = 0
         with transaction.atomic():
-            tx = Transaction.objects.select_for_update().filter(paymongo_payment_intent_id=payment_intent_id, status='PENDING').first()
+            tx = Transaction.objects.select_for_update().filter(
+                paymongo_payment_intent_id=payment_intent_id, status='PENDING', user=request.user,
+            ).first()
             if tx:
                 wallet, _ = Wallet.objects.select_for_update().get_or_create(user=tx.user)
                 wallet.balance += tx.coins_to_add

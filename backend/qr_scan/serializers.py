@@ -91,10 +91,11 @@ class QRScanSerializer(serializers.ModelSerializer):
 
 
 class TriviaQuestionSerializer(serializers.ModelSerializer):
-    """Mobile trivia serializer."""
+    """Mobile trivia serializer. The answer and explanation stay on the server
+    (see TriviaCheckView) so they can't be read from the network traffic."""
     class Meta:
         model = TriviaQuestion
-        fields = ('id', 'question', 'choices', 'correct_index', 'explanation')
+        fields = ('id', 'question', 'choices')
 
 
 class TriviaQuestionAdminSerializer(serializers.ModelSerializer):

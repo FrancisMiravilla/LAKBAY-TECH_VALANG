@@ -2,6 +2,8 @@ import json
 import random
 import re
 import datetime
+from accounts.permissions import IsAdminRole, IsReviewer
+from rest_framework.throttling import UserRateThrottle
 from accounts.levels import level_for_xp
 from html import escape
 from django.conf import settings
@@ -38,7 +40,7 @@ class MilestoneBadgeViewSet(viewsets.ModelViewSet):
     def get_permissions(self):
         if self.action in ['list', 'retrieve']:
             return [permissions.AllowAny()]
-        return [permissions.IsAdminUser()]
+        return [IsAdminRole()]
 
 
 class CulturalIconViewSet(viewsets.ModelViewSet):
@@ -48,7 +50,7 @@ class CulturalIconViewSet(viewsets.ModelViewSet):
     def get_permissions(self):
         if self.action in ['list', 'retrieve']:
             return [permissions.IsAuthenticated()]
-        return [permissions.IsAdminUser()]
+        return [IsAdminRole()]
 
 
 class ARTargetViewSet(viewsets.ModelViewSet):
@@ -67,7 +69,7 @@ class ARTargetViewSet(viewsets.ModelViewSet):
     def get_permissions(self):
         if self.action in ['list', 'retrieve']:
             return [permissions.IsAuthenticated()]
-        return [permissions.IsAdminUser()]
+        return [IsAdminRole()]
 
 
 class CulturalSpotViewSet(viewsets.ModelViewSet):
@@ -82,7 +84,7 @@ class CulturalSpotViewSet(viewsets.ModelViewSet):
     def get_permissions(self):
         if self.action in ['list', 'retrieve']:
             return [permissions.IsAuthenticated()]
-        return [permissions.IsAdminUser()]
+        return [IsAdminRole()]
 
 
 class SpotReviewView(ReviewView):
@@ -123,13 +125,13 @@ class PublicMapView(APIView):
 class QRMarkerViewSet(viewsets.ModelViewSet):
     queryset = QRMarker.objects.select_related('spot').all().order_by('created_at')
     serializer_class = QRMarkerSerializer
-    permission_classes = [permissions.IsAdminUser]
+    permission_classes = [IsAdminRole]
 
 
 class TriviaQuestionViewSet(viewsets.ModelViewSet):
     """Admin CRUD for trivia questions. Filter by spot: ?spot=<id>"""
     serializer_class = TriviaQuestionAdminSerializer
-    permission_classes = [permissions.IsAdminUser]
+    permission_classes = [IsAdminRole]
 
     def get_queryset(self):
         qs = TriviaQuestion.objects.select_related(
@@ -346,6 +348,33 @@ class QuizCompletionView(APIView):
         return Response({'taken': True, 'attempt': _attempt_data(attempt)}, status=status.HTTP_201_CREATED)
 
 
+class TriviaAnswerThrottle(UserRateThrottle):
+    scope = 'trivia_check'
+    rate = '60/min'
+
+
+class TriviaCheckView(APIView):
+    """POST {choice_index}: tells the app if one answer is right.
+
+    Returns {correct, explanation}; the explanation only comes back with a
+    right answer, matching what the quiz screen shows.
+    """
+    permission_classes = [permissions.IsAuthenticated]
+    throttle_classes = [TriviaAnswerThrottle]
+
+    def post(self, request, pk):
+        question = get_object_or_404(TriviaQuestion, pk=pk)
+        try:
+            choice_index = int(request.data.get('choice_index'))
+        except (TypeError, ValueError):
+            return Response({'error': 'choice_index must be a number.'}, status=status.HTTP_400_BAD_REQUEST)
+        correct = choice_index == question.correct_index
+        return Response({
+            'correct': correct,
+            'explanation': question.explanation if correct else '',
+        }, status=status.HTTP_200_OK)
+
+
 class SubmitTriviaView(APIView):
     """
     POST body: {"answers": [{"question_id": 1, "choice_index": 0}, ...]}
@@ -422,7 +451,7 @@ class GenerateAITriviaView(APIView):
     Generates 5 unique trivia questions for the spot using Gemini.
     Each call returns a fresh set so every user gets a different experience.
     """
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [IsReviewer]
 
     def get(self, request, spot_id):
         spot = get_object_or_404(CulturalSpot, pk=spot_id)
@@ -523,7 +552,7 @@ class GenerateARAITriviaView(APIView):
     GET /api/qr/ar-targets/<target_id>/ai-trivia/
     Generates 5 unique trivia questions for an AR target using Groq.
     """
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [IsReviewer]
 
     def get(self, request, target_id):
         target = get_object_or_404(ARTarget, pk=target_id)
@@ -614,7 +643,7 @@ class GenerateIconAITriviaView(APIView):
     GET /api/qr/catch-icons/<icon_id>/ai-trivia/
     Generates 5 trivia questions about a cultural icon using Groq AI.
     """
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [IsReviewer]
 
     def get(self, request, icon_id):
         icon = get_object_or_404(CulturalIcon, pk=icon_id)
@@ -1214,7 +1243,7 @@ VIDEO_EAGER = 'f_mp4,q_auto,vc_h264'
 
 class VideoUploadSignatureView(APIView):
     """Signs a direct browser-to-Cloudinary video upload so large files never pass through this server."""
-    permission_classes = [permissions.IsAdminUser]
+    permission_classes = [IsAdminRole]
 
     def post(self, request):
         import time

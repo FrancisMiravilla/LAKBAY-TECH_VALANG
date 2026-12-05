@@ -617,7 +617,7 @@ function App() {
       setCatchIcons(items);
     }).catch(console.error);
     
-    loadTriviaQuestions();
+    if (currentUser?.role !== 'tourist_guide') loadTriviaQuestions();
 
     qrService.getARTargets().then(({ data }) => {
       const items = Array.isArray(data) ? data : (data.results || []);

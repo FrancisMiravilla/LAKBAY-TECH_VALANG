@@ -34,6 +34,10 @@ export const getMyScans = () =>
 export const getSpotTrivia = (spotId) =>
   qrClient.get(`/api/qr/spots/${spotId}/trivia/`).then((r) => r.data);
 
+// The server keeps the answers: { correct, explanation } for one choice.
+export const checkTriviaAnswer = (questionId, choiceIndex) =>
+  qrClient.post(`/api/qr/trivia/${questionId}/check/`, { choice_index: choiceIndex }).then((r) => r.data);
+
 // Each spot's quiz is taken once. { taken, attempt: { score, total, passed, attempted_at } | null }
 export const getQuizStatus = (spotId) =>
   qrClient.get(`/api/qr/spots/${spotId}/trivia/complete/`).then((r) => r.data);

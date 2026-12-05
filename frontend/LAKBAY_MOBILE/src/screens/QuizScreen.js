@@ -12,7 +12,7 @@ import { Svg, Path } from 'react-native-svg';
 import { COLORS, FONTS, RADIUS, SHADOW, BG_OVERLAY, GOLD_TEXT } from '../constants/theme';
 import VintaCard from '../components/VintaCard';
 import LucideIcon from '../components/LucideIcon';
-import { getSpotTrivia, getIconTrivia, awardSpotBadge, completeQuiz, ORIGIN } from '../api/qrService';
+import { getSpotTrivia, getIconTrivia, awardSpotBadge, completeQuiz, checkTriviaAnswer, ORIGIN } from '../api/qrService';
 import { authService } from '../api/authService';
 import DecoratedAvatar from '../components/DecoratedAvatar';
 import RatingModal from '../components/RatingModal';
@@ -254,7 +254,20 @@ export default function QuizScreen({ navigation, route }) {
     setSelectedOption(option);
 
     const currentQ = questions[currentIndex];
-    const correct = option === currentQ.choices[currentQ.correct_index];
+    let result;
+    try {
+      result = await checkTriviaAnswer(currentQ.id, currentQ.choices.indexOf(option));
+    } catch (err) {
+      console.error(err);
+      setSelectedOption(null);
+      showFloatingToast('Could not check your answer. Try again.', '#EF4444', 'alert-circle');
+      setTimeout(() => setFloatingToast(null), 2200);
+      return;
+    }
+    const correct = !!result?.correct;
+    if (correct && result.explanation) {
+      setQuestions(qs => qs.map((q, i) => (i === currentIndex ? { ...q, explanation: result.explanation } : q)));
+    }
     setIsCorrect(correct);
 
     if (correct) {
@@ -549,7 +562,7 @@ export default function QuizScreen({ navigation, route }) {
               let shade = OPTION_SHADES[idx % OPTION_SHADES.length];
               let bg = '#FFFFFF';
               if (isSelected && isCorrect) { tint = '#10B981'; shade = '#047857'; bg = '#ECFDF5'; }
-              else if (isSelected && !isCorrect) { tint = '#EF4444'; shade = '#B91C1C'; bg = '#FEF2F2'; }
+              else if (isSelected && isCorrect === false) { tint = '#EF4444'; shade = '#B91C1C'; bg = '#FEF2F2'; }
 
               return (
                 <TouchableOpacity
@@ -560,7 +573,7 @@ export default function QuizScreen({ navigation, route }) {
                   disabled={selectedOption !== null}
                 >
                   <View style={[styles.letterBadge, { backgroundColor: tint }]}>
-                    {isSelected ? (
+                    {isSelected && isCorrect !== null ? (
                       <Ionicons name={isCorrect ? 'checkmark' : 'close'} size={16} color="#FFF" />
                     ) : (
                       <Text style={styles.letterText}>{letter}</Text>

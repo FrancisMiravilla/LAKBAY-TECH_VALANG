@@ -4,13 +4,13 @@ from zoneinfo import ZoneInfo
 
 from django.db.models import Count, Sum
 from django.db.models.functions import TruncDate
-from rest_framework import permissions
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from accounts.models import CustomUser
 from promotions.models import Transaction, UserPromotion
 from .models import QRScan, TriviaQuestion, UserActivityLog
+from accounts.permissions import IsAdminRole
 
 REPORT_TZ = ZoneInfo('Asia/Manila')
 DEFAULT_DAYS = 30
@@ -42,7 +42,7 @@ class ReportsView(APIView):
     Admin analytics for a date range (days in Asia/Manila).
     GET /api/qr/reports/?start=YYYY-MM-DD&end=YYYY-MM-DD  (default: last 30 days)
     """
-    permission_classes = [permissions.IsAdminUser]
+    permission_classes = [IsAdminRole]
 
     def get(self, request):
         today = datetime.now(REPORT_TZ).date()

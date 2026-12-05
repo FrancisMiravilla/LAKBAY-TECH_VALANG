@@ -10,7 +10,7 @@ from .views import (
     TriviaReviewListView, TriviaReviewActionView,
     ARTargetViewSet, MilestoneBadgeViewSet,
     DashboardStatsView, LogActivityView, MyCollectionView, PublicMapView,
-    SpotReviewView, QuizCompletionView, VideoUploadSignatureView,
+    SpotReviewView, QuizCompletionView, VideoUploadSignatureView, TriviaCheckView,
 )
 
 router = DefaultRouter()
@@ -46,6 +46,7 @@ urlpatterns = [
     path('ar-targets/<int:target_id>/ai-trivia/', GenerateARAITriviaView.as_view(), name='ar_ai_trivia'),
     
     # Tourist Guide Review
+    path('trivia/<int:pk>/check/', TriviaCheckView.as_view(), name='trivia_check'),
     path('trivia-review/', TriviaReviewListView.as_view(), name='trivia_review_list'),
     path('trivia-review/<int:pk>/', TriviaReviewActionView.as_view(), name='trivia_review_action'),
 
