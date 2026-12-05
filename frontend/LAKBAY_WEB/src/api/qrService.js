@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { attachTokenRefresh } from './tokenRefresh';
 
 const origin = new URL(import.meta.env.VITE_API_BASE_URL).origin;
 
@@ -15,6 +16,8 @@ adminClient.interceptors.request.use((config) => {
   if (token) config.headers.Authorization = `Bearer ${token}`;
   return config;
 });
+
+attachTokenRefresh(adminClient);
 
 const qrService = {
   getSpots:     ()         => adminClient.get('/api/qr/spots/'),

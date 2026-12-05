@@ -1,4 +1,5 @@
 import axios from "axios";
+import { attachTokenRefresh } from "./tokenRefresh";
 
 const apiClient = axios.create({
   baseURL: import.meta.env.VITE_API_BASE_URL,
@@ -17,5 +18,7 @@ apiClient.interceptors.request.use((config) => {
 
   return config;
 });
+
+attachTokenRefresh(apiClient);
 
 export default apiClient;

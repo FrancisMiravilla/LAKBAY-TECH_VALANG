@@ -52,6 +52,7 @@ import 'mapbox-gl/dist/mapbox-gl.css'
 
 mapboxgl.accessToken = import.meta.env.VITE_MAPBOX_ACCESS_TOKEN || 'your_mapbox_api_key_here';
 import { authService } from './api/authService';
+import { SESSION_EXPIRED_EVENT } from './api/tokenRefresh';
 import '@google/model-viewer';
 import qrService from './api/qrService';
 import QRCodeLib from 'qrcode';
@@ -523,6 +524,11 @@ function App() {
   const [loginCredentials, setLoginCredentials] = useState({ email: '', password: '' });
   const [loginError, setLoginError] = useState('');
   const [isLoggingIn, setIsLoggingIn] = useState(false);
+  // While a saved login is being checked we show a loader, not the landing page.
+  const [isRestoringSession, setIsRestoringSession] = useState(
+    () => !!(localStorage.getItem('accessToken') || localStorage.getItem('refreshToken'))
+  );
+  const [isRestoreSlow, setIsRestoreSlow] = useState(false);
 
   // ── Global Error Modal ──────────────────────────────────────────────────────
   const [errorModal, setErrorModal] = useState({ visible: false, type: 'error', title: '', message: '' });
@@ -530,28 +536,71 @@ function App() {
     setErrorModal({ visible: true, type, title, message });
   const closeErrorModal = () => setErrorModal(prev => ({ ...prev, visible: false }));
 
-  // Restore session from localStorage on page load
+  // Restore session from localStorage on page load. Only a rejected login
+  // signs the user out; a sleeping or unreachable server is retried.
   useEffect(() => {
-    const token = localStorage.getItem('accessToken');
-    if (!token) return;
-    authService.getProfile()
-      .then((user) => {
-        if (user.is_staff || user.role === 'admin' || user.role === 'tourist_guide') {
-          setCurrentUser(user);
-          setIsAuthenticated(true);
-          setShowLanding(false); // skip landing if already logged in
-          if (user.role === 'tourist_guide') {
-            setActiveTab('trivia_review');
-          } else if (activeTab === 'trivia_review') {
-            setActiveTab('overview');
+    if (!localStorage.getItem('accessToken') && !localStorage.getItem('refreshToken')) return undefined;
+    let cancelled = false;
+    const slowTimer = setTimeout(() => setIsRestoreSlow(true), 4000);
+    const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+    const restore = async () => {
+      for (let attempt = 0; attempt < 6 && !cancelled; attempt += 1) {
+        try {
+          const user = await authService.getProfile();
+          if (cancelled) return;
+          if (user.is_staff || user.role === 'admin' || user.role === 'tourist_guide') {
+            setCurrentUser(user);
+            setIsAuthenticated(true);
+            setShowLanding(false);
+            if (user.role === 'tourist_guide') {
+              setActiveTab('trivia_review');
+            } else if (activeTab === 'trivia_review') {
+              setActiveTab('overview');
+            }
+          } else {
+            authService.logout();
           }
-        } else {
-          authService.logout();
+          return;
+        } catch (err) {
+          const status = err.response?.status;
+          const loginRejected = status === 403
+            || (status === 401 && !localStorage.getItem('refreshToken'));
+          if (loginRejected) {
+            authService.logout();
+            return;
+          }
+          await wait(Math.min(2000 * (attempt + 1), 10000));
         }
-      })
-      .catch(() => {
-        authService.logout();
-      });
+      }
+    };
+
+    restore().finally(() => {
+      clearTimeout(slowTimer);
+      if (!cancelled) setIsRestoringSession(false);
+    });
+    return () => {
+      cancelled = true;
+      clearTimeout(slowTimer);
+    };
+  }, []);
+
+  // The refresh token was rejected while using the dashboard: back to the sign-in screen.
+  const isAuthenticatedRef = useRef(false);
+  useEffect(() => {
+    isAuthenticatedRef.current = isAuthenticated;
+  }, [isAuthenticated]);
+
+  useEffect(() => {
+    const onExpired = () => {
+      if (!isAuthenticatedRef.current) return;
+      setIsAuthenticated(false);
+      setCurrentUser(null);
+      setShowLanding(false);
+      showError('Your session has expired. Please log in again.', 'Session Expired', 'warning');
+    };
+    window.addEventListener(SESSION_EXPIRED_EVENT, onExpired);
+    return () => window.removeEventListener(SESSION_EXPIRED_EVENT, onExpired);
   }, []);
 
   const handleLogin = async (e) => {
@@ -1359,6 +1408,16 @@ function App() {
       console.error(err);
     }
   };
+
+  if (!isAuthenticated && isRestoringSession) {
+    return (
+      <div className="session-restore" role="status" aria-live="polite">
+        <img src={lakbayLogo} alt="" className="session-restore-logo" />
+        <div className="session-restore-spinner" />
+        <p>{isRestoreSlow ? 'Waking up the server, this can take up to a minute...' : 'Signing you back in...'}</p>
+      </div>
+    );
+  }
 
   // ── Show Landing Page with integrated Admin Login Pop-up Modal ─────────────
   if (!isAuthenticated) {

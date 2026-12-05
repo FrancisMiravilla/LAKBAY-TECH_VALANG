@@ -1,4 +1,5 @@
 import apiClient from "./api";
+import { clearTokens } from "./tokenRefresh";
 
 export const authService = {
   login: async (email, password) => {
@@ -59,7 +60,6 @@ export const authService = {
   },
 
   logout: () => {
-    localStorage.removeItem("accessToken");
-    localStorage.removeItem("refreshToken");
+    clearTokens();
   },
 };
