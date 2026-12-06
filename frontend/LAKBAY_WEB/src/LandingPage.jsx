@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef, useCallback, forwardRef } from 'react';
 import 'mapbox-gl/dist/mapbox-gl.css';
 import '@google/model-viewer';
 import qrService from './api/qrService';
@@ -162,9 +162,61 @@ function Swoosh({ className = '' }) {
   );
 }
 
+// model-viewer reports download progress (0..1) and fires `load` when the
+// model is drawn; until then a ring loader sits over the empty canvas.
 function ModelView({ src, alt, interactive = false, rotate = true, ...rest }) {
+  const viewerRef = useRef(null);
+  const [progress, setProgress] = useState(0);
+  const [isLoaded, setIsLoaded] = useState(false);
+
+  useEffect(() => {
+    const el = viewerRef.current;
+    if (!el) return undefined;
+    setProgress(0);
+    setIsLoaded(false);
+    const onProgress = (e) => setProgress(e.detail?.totalProgress ?? 0);
+    const onDone = () => setIsLoaded(true);
+    el.addEventListener('progress', onProgress);
+    el.addEventListener('load', onDone);
+    el.addEventListener('error', onDone);
+    if (el.loaded) setIsLoaded(true);
+    return () => {
+      el.removeEventListener('progress', onProgress);
+      el.removeEventListener('load', onDone);
+      el.removeEventListener('error', onDone);
+    };
+  }, [src]);
+
+  const pct = Math.round(progress * 100);
+  return (
+    <div className={`lp-mv${isLoaded ? ' is-loaded' : ''}`}>
+      {!isLoaded && (
+        <div className="lp-mv-loader" role="status" aria-label={`Loading 3D model, ${pct}%`}>
+          <svg viewBox="0 0 44 44" aria-hidden="true">
+            <circle className="lp-mv-track" cx="22" cy="22" r="18" />
+            <circle
+              className="lp-mv-arc"
+              cx="22"
+              cy="22"
+              r="18"
+              style={{ strokeDashoffset: 113.1 * (1 - Math.max(progress, 0.08)) }}
+            />
+          </svg>
+          {interactive && <span>{pct}%</span>}
+        </div>
+      )}
+      <ModelViewerElement ref={viewerRef} src={src} alt={alt} interactive={interactive} rotate={rotate} {...rest} />
+    </div>
+  );
+}
+
+const ModelViewerElement = forwardRef(function ModelViewerElement(
+  { src, alt, interactive, rotate, ...rest },
+  ref,
+) {
   return (
     <model-viewer
+      ref={ref}
       src={src}
       alt={alt}
       auto-rotate={rotate ? 'true' : undefined}
@@ -180,6 +232,21 @@ function ModelView({ src, alt, interactive = false, rotate = true, ...rest }) {
         pointerEvents: interactive ? 'auto' : 'none',
       }}
       {...rest}
+    />
+  );
+});
+
+// Place photo that fades in once the image has downloaded.
+function PlacePhoto({ src, alt }) {
+  const [isLoaded, setIsLoaded] = useState(false);
+  return (
+    <img
+      src={src}
+      alt={alt}
+      loading="lazy"
+      className={isLoaded ? 'is-loaded' : ''}
+      onLoad={() => setIsLoaded(true)}
+      onError={() => setIsLoaded(true)}
     />
   );
 }
@@ -206,6 +273,31 @@ export default function LandingPage({
   const [catchIcons, setCatchIcons] = useState([]);
   const [spotsState, setSpotsState] = useState('loading'); // loading | ready | offline
   const [showAllPlaces, setShowAllPlaces] = useState(false);
+  const [isMapReady, setIsMapReady] = useState(false);
+  const handleMapReady = useCallback(() => setIsMapReady(true), []);
+  const pageRef = useRef(null);
+
+  // Sections rise into view as the visitor scrolls to them.
+  useEffect(() => {
+    const sections = pageRef.current?.querySelectorAll('.lp-reveal') ?? [];
+    if (prefersReducedMotion() || typeof IntersectionObserver === 'undefined') {
+      sections.forEach((el) => el.classList.add('is-visible'));
+      return undefined;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            entry.target.classList.add('is-visible');
+            observer.unobserve(entry.target);
+          }
+        });
+      },
+      { rootMargin: '0px 0px -8% 0px', threshold: 0.08 },
+    );
+    sections.forEach((el) => observer.observe(el));
+    return () => observer.disconnect();
+  }, []);
 
   const activeModel = MODELS[activeModelIndex];
   const isGuide = selectedRole === 'tourist_guide';
@@ -303,7 +395,7 @@ export default function LandingPage({
   ];
 
   return (
-    <div className="lp-page">
+    <div className="lp-page" ref={pageRef}>
       <div className="lp-shell">
         {/* ── Hero ── */}
         <section className="lp-hero" aria-label="LAKBAY Zamboanga">
@@ -382,7 +474,7 @@ export default function LandingPage({
         </section>
 
         {/* ── Intro + highlight cards ── */}
-        <section className="lp-card lp-intro">
+        <section className="lp-card lp-intro lp-reveal">
           <div className="lp-intro-head">
             <span className="lp-label">LAKBAY Zamboanga</span>
             <h2 className="lp-serif lp-h2">The Living Heritage of Zamboanga City</h2>
@@ -462,7 +554,7 @@ export default function LandingPage({
         </section>
 
         {/* ── Places ── */}
-        <section id="places" className="lp-card lp-places">
+        <section id="places" className="lp-card lp-places lp-reveal">
           <div className="lp-row-head">
             <div>
               <h2 className="lp-serif lp-h2">Places to discover</h2>
@@ -481,9 +573,13 @@ export default function LandingPage({
             {spotsState === 'loading'
               ? [0, 1, 2, 3].map((i) => <div key={i} className="lp-place lp-place--skeleton" aria-hidden="true"><div /><b /><i /></div>)
               : visiblePlaces.map((spot, i) => (
-                <article key={spot.id} className="lp-place">
+                <article
+                  key={spot.id}
+                  className="lp-place lp-place--in"
+                  style={{ animationDelay: `${(i % PLACES_PREVIEW) * 70}ms` }}
+                >
                   <div className="lp-place-photo">
-                    <img src={photoForSpot(spot, i)} alt={spot.name} loading="lazy" />
+                    <PlacePhoto src={photoForSpot(spot, i)} alt={spot.name} />
                     {(spot.feature_types || []).length > 0 && (
                       <div className="lp-place-tags">
                         {spot.feature_types.map((f) => (
@@ -503,7 +599,7 @@ export default function LandingPage({
         </section>
 
         {/* ── Visit (dark, model bubbles) ── */}
-        <section className="lp-visit" aria-label="3D artifacts and places">
+        <section className="lp-visit lp-reveal" aria-label="3D artifacts and places">
           <div className="lp-visit-head">
             <h2 className="lp-serif lp-h2">Visit Zamboanga with us</h2>
             <p>
@@ -544,7 +640,7 @@ export default function LandingPage({
         </section>
 
         {/* ── 3D Artifacts explorer ── */}
-        <section id="models" className="lp-card lp-models">
+        <section id="models" className="lp-card lp-models lp-reveal">
           <div className="lp-row-head">
             <div>
               <h2 className="lp-serif lp-h2">Discover the 3D artifacts</h2>
@@ -617,7 +713,7 @@ export default function LandingPage({
         </section>
 
         {/* ── Map ── */}
-        <section id="map" className="lp-card lp-map">
+        <section id="map" className="lp-card lp-map lp-reveal">
           <div className="lp-row-head">
             <div>
               <h2 className="lp-serif lp-h2">The Digital Twin</h2>
@@ -629,12 +725,16 @@ export default function LandingPage({
             <span className="lp-label lp-label--pill"><MapPin size={13} /> Live places map</span>
           </div>
           <div className="lp-map-frame">
-            <LakbayMap spots={spots} catchIcons={catchIcons} />
+            <LakbayMap spots={spots} catchIcons={catchIcons} onReady={handleMapReady} />
+            <div className={`lp-map-loader${isMapReady ? ' is-done' : ''}`} role="status" aria-hidden={isMapReady}>
+              <span className="lp-map-loader-pin"><MapPin size={22} /></span>
+              <span>Loading the map of Zamboanga…</span>
+            </div>
           </div>
         </section>
 
         {/* ── How it works ── */}
-        <section id="how-it-works" className="lp-card lp-steps">
+        <section id="how-it-works" className="lp-card lp-steps lp-reveal">
           <div className="lp-row-head">
             <div>
               <h2 className="lp-serif lp-h2">How it works</h2>
@@ -661,7 +761,7 @@ export default function LandingPage({
         </section>
 
         {/* ── Ecosystem (collage) ── */}
-        <section id="ecosystem" className="lp-card lp-eco">
+        <section id="ecosystem" className="lp-card lp-eco lp-reveal">
           <Swoosh className="lp-swoosh--eco" />
           <div className="lp-eco-copy">
             <h2 className="lp-serif lp-h2">Two interfaces, one connected ecosystem</h2>
@@ -701,7 +801,7 @@ export default function LandingPage({
         </section>
 
         {/* ── FAQ ── */}
-        <section id="faq" className="lp-card lp-faq">
+        <section id="faq" className="lp-card lp-faq lp-reveal">
           <div className="lp-faq-head">
             <h2 className="lp-serif lp-h2">Frequently asked questions</h2>
             <p className="lp-muted">Everything you need to know about experiencing and managing LAKBAY.</p>
@@ -728,7 +828,7 @@ export default function LandingPage({
         </section>
 
         {/* ── CTA ── */}
-        <section className="lp-cta">
+        <section className="lp-cta lp-reveal">
           <img src={VINTA_PHOTO} alt="" className="lp-cta-photo" />
           <div className="lp-cta-inner">
             <h2 className="lp-serif lp-h2">Ready to explore the digital heritage of Zamboanga?</h2>

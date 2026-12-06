@@ -397,7 +397,7 @@ function ToolButton({ icon: Icon, active = false, activeColor = '#FBBF24', onCli
  */
 export default function LakbayMap({
   spots, catchIcons = [], appTheme = 'light', selectedSpotId = null, onSelectSpot,
-  pickedLocation = null, onPickLocation,
+  pickedLocation = null, onPickLocation, onReady,
 }) {
   const pickerMode = typeof onPickLocation === 'function';
   const pickRef = useRef(onPickLocation);
@@ -418,6 +418,11 @@ export default function LakbayMap({
 
   const [mapReady, setMapReady] = useState(false);
   const [promotions, setPromotions] = useState([]);
+
+  // Let the page know once the map style has drawn (used for a loading overlay).
+  useEffect(() => {
+    if (mapReady) onReady?.();
+  }, [mapReady, onReady]);
   const [mapTheme, setMapTheme] = useState('system');
   const [barangaysOn, setBarangaysOn] = useState(false);
   const [tiltOn, setTiltOn] = useState(false);

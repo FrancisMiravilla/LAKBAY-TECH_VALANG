@@ -1462,6 +1462,192 @@ a.lp-tile:hover {
   }
 }
 
+/* ══ LOADING & ENTRANCE ANIMATIONS ═════════════════════════════════════════ */
+/* Hero: the photo settles in while the title and side copy rise. */
+.lp-hero-photo {
+  animation: lp-hero-zoom 1.6s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.lp-nav,
+.lp-hero-title,
+.lp-hero-side {
+  animation: lp-rise 0.9s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.lp-hero-title { animation-delay: 0.15s; }
+.lp-hero-side { animation-delay: 0.35s; }
+
+@keyframes lp-hero-zoom {
+  from { transform: scale(1.08); opacity: 0.6; }
+  to { transform: scale(1); opacity: 1; }
+}
+
+@keyframes lp-rise {
+  from { opacity: 0; transform: translateY(24px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* Sections fade up as they scroll into view. */
+.lp-reveal {
+  opacity: 0;
+  transform: translateY(36px);
+  transition: opacity 0.8s ease, transform 0.8s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.lp-reveal.is-visible {
+  opacity: 1;
+  transform: none;
+}
+
+/* Place cards pop in one after another once the data arrives. */
+.lp-place--in {
+  animation: lp-rise 0.6s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.lp-place-photo img {
+  opacity: 0;
+  filter: blur(8px);
+  transition: opacity 0.6s ease, filter 0.6s ease, transform 0.5s ease;
+}
+
+.lp-place-photo img.is-loaded {
+  opacity: 1;
+  filter: none;
+}
+
+/* 3D models: progress ring until the model is drawn. */
+.lp-mv {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+.lp-mv model-viewer {
+  opacity: 0;
+  transition: opacity 0.6s ease;
+}
+
+.lp-mv.is-loaded model-viewer {
+  opacity: 1;
+}
+
+.lp-mv-loader {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 8px;
+  color: rgba(255, 255, 255, 0.9);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  pointer-events: none;
+}
+
+.lp-mv-loader svg {
+  width: clamp(26px, 22%, 54px);
+  aspect-ratio: 1;
+  animation: lp-spin 1.1s linear infinite;
+}
+
+.lp-mv-track,
+.lp-mv-arc {
+  fill: none;
+  stroke-width: 4;
+}
+
+.lp-mv-track {
+  stroke: rgba(255, 255, 255, 0.25);
+}
+
+.lp-mv-arc {
+  stroke: #FFFFFF;
+  stroke-linecap: round;
+  stroke-dasharray: 113.1;
+  transform: rotate(-90deg);
+  transform-origin: center;
+  transition: stroke-dashoffset 0.3s ease;
+}
+
+.lp-models-stage .lp-mv-loader {
+  color: var(--lp-muted);
+}
+
+.lp-models-stage .lp-mv-track { stroke: rgba(18, 18, 18, 0.1); }
+.lp-models-stage .lp-mv-arc { stroke: var(--lp-ink); }
+
+@keyframes lp-spin {
+  to { transform: rotate(360deg); }
+}
+
+/* Map: pulsing pin over a shimmer until Mapbox has drawn. */
+.lp-map-frame {
+  position: relative;
+}
+
+.lp-map-loader {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 14px;
+  font-size: 13px;
+  color: var(--lp-muted);
+  background: linear-gradient(90deg, var(--lp-soft) 0%, #E9E9E6 50%, var(--lp-soft) 100%);
+  background-size: 200% 100%;
+  animation: lp-shimmer 1.4s linear infinite;
+  transition: opacity 0.6s ease, visibility 0.6s;
+}
+
+.lp-map-loader.is-done {
+  opacity: 0;
+  visibility: hidden;
+}
+
+.lp-map-loader-pin {
+  display: grid;
+  place-items: center;
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  background: var(--lp-ink);
+  color: #FFFFFF;
+  animation: lp-pin-bounce 1.2s ease-in-out infinite;
+}
+
+@keyframes lp-pin-bounce {
+  0%, 100% { transform: translateY(0); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18); }
+  50% { transform: translateY(-10px); box-shadow: 0 16px 24px rgba(0, 0, 0, 0.12); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lp-hero-photo,
+  .lp-nav,
+  .lp-hero-title,
+  .lp-hero-side,
+  .lp-place--in,
+  .lp-mv-loader svg,
+  .lp-map-loader,
+  .lp-map-loader-pin {
+    animation: none;
+  }
+
+  .lp-reveal {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+
+  .lp-place-photo img {
+    filter: none;
+    transition: none;
+  }
+}
+
 /* ══ STAFF SIGN-IN ═════════════════════════════════════════════════════════
    Split screen: a small centred form on white, and a blue panel showing a
    preview of the admin dashboard.
