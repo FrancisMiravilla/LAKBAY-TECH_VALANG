@@ -108,7 +108,10 @@ export async function makeArSafeGlb(file) {
       weld(),
       simplify({ simplifier: MeshoptSimplifier, ratio: MAX_TRIANGLES / triangles, error: 0.01 }),
       dedup(),
-      prune(),
+      // keepSolidTextures skips the solid-colour texture check: it decodes
+      // pixels with ndarray, which builds code from strings and is blocked by
+      // the site's Content-Security-Policy (no 'unsafe-eval').
+      prune({ keepSolidTextures: true }),
     );
   }
 
