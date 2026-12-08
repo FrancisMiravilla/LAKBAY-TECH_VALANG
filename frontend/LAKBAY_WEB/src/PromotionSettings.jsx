@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { promotionService } from './api/promotionService';
 import { Settings, Sliders, RefreshCw, Save, Plus, X } from 'lucide-react';
+import { showAlert } from './ui/dialogService';
 
 function SettingCard({ setting, handleSave, savingKey }) {
   const [localVal, setLocalVal] = useState(setting.value);
@@ -106,14 +107,14 @@ export default function PromotionSettings() {
       await promotionService.updateSetting(key, value.toString());
       fetchSettings();
     } catch (err) {
-      alert(`Failed to update ${key}`);
+      showAlert(`Failed to update ${key}. Please try again.`, { title: 'Update failed', tone: 'danger' });
     } finally {
       setSavingKey(null);
     }
   };
 
   const handleCreate = async () => {
-    if (!newKey.trim()) return alert("Configuration Key is required.");
+    if (!newKey.trim()) return showAlert('Please enter a configuration key.', { title: 'Key required', tone: 'warning' });
     setIsSubmitting(true);
     try {
       await promotionService.createSetting({
@@ -127,7 +128,7 @@ export default function PromotionSettings() {
       setNewDescription('');
       fetchSettings();
     } catch (err) {
-      alert("Failed to create configuration. Ensure the key is unique.");
+      showAlert('Could not create the setting. Make sure the key is unique.', { title: 'Create failed', tone: 'danger' });
     } finally {
       setIsSubmitting(false);
     }

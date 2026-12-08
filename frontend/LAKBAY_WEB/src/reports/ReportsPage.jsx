@@ -7,6 +7,7 @@ import { FileText, FileSpreadsheet, Download, RefreshCw, Users, QrCode, Sparkles
 import qrService from '../api/qrService';
 import { exportExcel, exportPdf, PROMO_LABELS, TRIVIA_LABELS } from './reportExport';
 import './ReportsPage.css';
+import { showAlert } from '../ui/dialogService';
 
 // Categorical slots 1-3 (validated all-pairs for CVD in both modes). Single-measure
 // charts use slot 1 only.
@@ -164,7 +165,7 @@ export default function ReportsPage({ appTheme = 'light' }) {
       }
     } catch (err) {
       console.error(err);
-      alert(`Couldn't create the ${kind === 'pdf' ? 'PDF' : 'Excel'} file. Please try again.`);
+      showAlert(`Couldn't create the ${kind === 'pdf' ? 'PDF' : 'Excel'} file. Please try again.`, { title: 'Export failed', tone: 'danger' });
     } finally {
       setExporting(null);
     }

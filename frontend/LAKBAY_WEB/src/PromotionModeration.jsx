@@ -3,6 +3,7 @@ import { promotionService } from './api/promotionService';
 import '@google/model-viewer';
 import { CheckCircle, XCircle, Clock, Image as ImageIcon, Box, Filter, ChevronLeft, ChevronRight, X, Bell, Archive, CalendarClock, Mail, MapPin, CalendarDays, Star, ExternalLink } from 'lucide-react';
 import './PromotionModeration.css';
+import { showAlert, showConfirm, showPrompt } from './ui/dialogService';
 
 const formatDate = (iso) => (iso ? new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : '—');
 const daysSince = (iso) => (iso ? Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 86400000)) : null);
@@ -67,7 +68,7 @@ export default function PromotionModeration() {
       fetchPromotions();
       setSelectedPromo(null);
     } catch (err) {
-      alert('Failed to approve');
+      showAlert('The promotion could not be approved. Please try again.', { title: 'Approve failed', tone: 'danger' });
     }
   };
 
@@ -75,31 +76,31 @@ export default function PromotionModeration() {
     const what = promo.status === 'EXPIRED'
       ? `"${promo.spot_name}" expired on ${formatDate(promo.expires_at)}. Remind the owner that they can renew it?`
       : `Remind the owner that "${promo.spot_name}" expires on ${formatDate(promo.expires_at)}?`;
-    if (!window.confirm(`${what}\n\nThey get an in-app notice and an email.`)) return;
+    if (!(await showConfirm(`${what}\n\nThey get an in-app notice and an email.`, { title: 'Send reminder?', confirmText: 'Send reminder' }))) return;
     setRemindingId(promo.id);
     try {
       const updated = await promotionService.remindPromotion(promo.id);
       setPromotions((list) => list.map((p) => (p.id === promo.id ? { ...p, ...updated } : p)));
       setSelectedPromo((sel) => (sel && sel.id === promo.id ? { ...sel, ...updated } : sel));
-      alert(updated.emailed
-        ? 'Reminder sent. The owner will see it in the app and by email.'
-        : 'Reminder saved. The owner will see it in the app (the email could not be sent).');
+      showAlert(updated.emailed
+        ? 'The owner will see it in the app and by email.'
+        : 'The owner will see it in the app (the email could not be sent).', { title: updated.emailed ? 'Reminder sent' : 'Reminder saved', tone: updated.emailed ? 'success' : 'warning' });
     } catch (err) {
-      alert(err?.response?.data?.detail || 'Failed to send the reminder.');
+      showAlert(err?.response?.data?.detail || 'Failed to send the reminder.', { title: 'Reminder failed', tone: 'danger' });
     } finally {
       setRemindingId(null);
     }
   };
 
   const handleReject = async (id) => {
-    const reason = prompt("Enter rejection reason (optional):", "Inappropriate content");
+    const reason = await showPrompt('Tell the owner why it was rejected (optional).', { title: 'Reject promotion?', defaultValue: 'Inappropriate content', placeholder: 'Reason for rejection', confirmText: 'Reject', tone: 'danger' });
     if (reason !== null) {
       try {
         await promotionService.rejectPromotion(id, reason);
         fetchPromotions();
         setSelectedPromo(null);
       } catch (err) {
-        alert('Failed to reject');
+        showAlert('The promotion could not be rejected. Please try again.', { title: 'Reject failed', tone: 'danger' });
       }
     }
   };

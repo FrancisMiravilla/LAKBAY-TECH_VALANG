@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import { Plus, Edit, Trash2, Image as ImageIcon, Save, X } from 'lucide-react';
+import { showConfirm } from './ui/dialogService';
 
 const CoinBundleManagement = () => {
   const [bundles, setBundles] = useState([]);
@@ -134,7 +135,7 @@ const CoinBundleManagement = () => {
   };
 
   const handleDelete = async (id) => {
-    if (window.confirm('Are you sure you want to delete this coin bundle?')) {
+    if (await showConfirm('This coin bundle will be removed from the store.', { title: 'Delete coin bundle?', tone: 'danger', confirmText: 'Delete' })) {
       try {
         const token = localStorage.getItem('accessToken');
         await axios.delete(`${API_URL}/api/promotions/coin-bundles/${id}/`, {

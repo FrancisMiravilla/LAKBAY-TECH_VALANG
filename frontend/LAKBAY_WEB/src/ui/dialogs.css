@@ -1,0 +1,165 @@
+/* In-app alert / confirm / prompt dialogs (see dialogService.js).
+   Uses the admin theme variables so light and dark mode both work. */
+
+.ld-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 200000;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(8, 12, 20, 0.55);
+  backdrop-filter: blur(5px);
+  animation: ld-fade 0.16s ease;
+}
+
+.ld-dialog {
+  --ld-accent: var(--accent-blue, #14967f);
+  --ld-soft: var(--accent-blue-light, rgba(20, 150, 127, 0.1));
+  position: relative;
+  width: min(420px, 100%);
+  padding: 28px 26px 22px;
+  border-radius: 20px;
+  text-align: center;
+  background: var(--card-bg, #fff);
+  border: 1px solid var(--card-border, #eceef2);
+  box-shadow: 0 30px 70px -20px rgba(0, 0, 0, 0.45);
+  font-family: inherit;
+  animation: ld-pop 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ld-dialog--success { --ld-accent: #10b981; --ld-soft: rgba(16, 185, 129, 0.12); }
+.ld-dialog--warning { --ld-accent: #d97706; --ld-soft: rgba(217, 119, 6, 0.12); }
+.ld-dialog--danger  { --ld-accent: #dc2626; --ld-soft: rgba(220, 38, 38, 0.1); }
+
+.ld-x {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text-muted, #9ca3af);
+  cursor: pointer;
+}
+
+.ld-x:hover {
+  color: var(--text-title, #111827);
+  background: var(--subtle-bg, #f7f8fa);
+}
+
+.ld-icon {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  margin: 0 auto 14px;
+  border-radius: 50%;
+  color: var(--ld-accent);
+  background: var(--ld-soft);
+  box-shadow: 0 0 0 8px color-mix(in srgb, var(--ld-soft) 45%, transparent);
+}
+
+.ld-title {
+  margin: 0 0 8px;
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--text-title, #111827);
+}
+
+.ld-message {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--text-secondary, #6b7280);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.ld-form {
+  margin-top: 20px;
+}
+
+.ld-input {
+  width: 100%;
+  box-sizing: border-box;
+  margin-bottom: 16px;
+  padding: 11px 13px;
+  border-radius: 12px;
+  border: 1px solid var(--card-border, #eceef2);
+  background: var(--subtle-bg, #f7f8fa);
+  color: var(--text-primary, #1f2937);
+  font: inherit;
+  font-size: 14px;
+  resize: vertical;
+  text-align: left;
+  outline: none;
+}
+
+.ld-input:focus {
+  border-color: var(--ld-accent);
+  box-shadow: 0 0 0 3px var(--ld-soft);
+}
+
+.ld-actions {
+  display: flex;
+  gap: 10px;
+}
+
+.ld-btn {
+  flex: 1;
+  padding: 11px 16px;
+  border-radius: 12px;
+  border: 1px solid transparent;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.12s, filter 0.15s, background 0.15s;
+}
+
+.ld-btn:hover { transform: translateY(-1px); }
+
+.ld-btn:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--ld-soft), 0 0 0 5px var(--ld-accent);
+}
+
+.ld-btn--ghost {
+  color: var(--text-primary, #1f2937);
+  background: var(--subtle-bg, #f7f8fa);
+  border-color: var(--card-border, #eceef2);
+}
+
+.ld-btn--info,
+.ld-btn--success,
+.ld-btn--warning,
+.ld-btn--danger {
+  color: #fff;
+  background: var(--ld-accent);
+  box-shadow: 0 8px 18px -8px var(--ld-accent);
+}
+
+.ld-btn--info:hover,
+.ld-btn--success:hover,
+.ld-btn--warning:hover,
+.ld-btn--danger:hover { filter: brightness(0.94); }
+
+@keyframes ld-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes ld-pop {
+  from { opacity: 0; transform: translateY(10px) scale(0.96); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ld-overlay,
+  .ld-dialog { animation: none; }
+}

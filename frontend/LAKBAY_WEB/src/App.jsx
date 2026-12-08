@@ -68,6 +68,7 @@ import ReportsPage from './reports/ReportsPage';
 import { makeArSafeGlb } from './utils/arSafeGlb';
 import { downloadQrPoster } from './qr/qrPoster';
 import SpotVideoField from './video/SpotVideoField';
+import { showAlert, showConfirm } from './ui/dialogService';
 
 const generateNotificationId = () => Date.now();
 
@@ -237,14 +238,14 @@ const readModelUpload = async (e) => {
     file = result.file;
     if (result.converted) console.info('[3D] converted for phone AR:', result.problems.join(', '));
   } catch (err) {
-    alert(err.message || 'This 3D model could not be prepared for phone AR.');
+    showAlert(err.message || 'This 3D model could not be prepared for phone AR.', { title: '3D model problem', tone: 'danger' });
     input.value = '';
     return null;
   } finally {
     notice.remove();
   }
   if (file.size > MAX_MODEL_MB * 1024 * 1024) {
-    alert(`This 3D model is ${(file.size / 1024 / 1024).toFixed(1)} MB${file !== picked ? ' once made readable by the phone AR' : ''}. Please upload a .glb that is ${MAX_MODEL_MB} MB or smaller (reduce its polygons or texture size first).`);
+    showAlert(`This 3D model is ${(file.size / 1024 / 1024).toFixed(1)} MB${file !== picked ? ' once made readable by the phone AR' : ''}. Please upload a .glb that is ${MAX_MODEL_MB} MB or smaller (reduce its polygons or texture size first).`);
     input.value = '';
     return null;
   }
@@ -507,7 +508,7 @@ function App() {
   };
 
   const handleDeleteBadge = async (id) => {
-    if (!window.confirm('Are you sure you want to delete this XP milestone badge?')) return;
+    if (!(await showConfirm('This XP milestone badge will be removed.', { title: 'Delete badge?', tone: 'danger', confirmText: 'Delete' }))) return;
     try {
       await qrService.deleteMilestone(id);
       setBadges(prev => prev.filter(b => b.id !== id));
@@ -1004,7 +1005,7 @@ function App() {
       showError(`"${spotToDelete.name}" is still saving. Try again in a moment.`, 'Still Saving', 'info');
       return;
     }
-    if (!confirm(`Are you sure you want to delete "${spotToDelete?.name}"? This will also remove any linked QR codes.`)) return;
+    if (!(await showConfirm(`"${spotToDelete?.name}" and any linked QR codes will be removed.`, { title: 'Delete spot?', tone: 'danger', confirmText: 'Delete' }))) return;
     try {
       await qrService.deleteSpot(id);
       setSpots(prev => prev.filter(s => s.id !== id));
@@ -1020,7 +1021,7 @@ function App() {
   };
 
   const handleDeleteQr = async (qr) => {
-    if (!confirm(`Delete QR code for "${qr.exhibitName}"? This cannot be undone.`)) return;
+    if (!(await showConfirm(`The QR code for "${qr.exhibitName}" will be removed. This cannot be undone.`, { title: 'Delete QR code?', tone: 'danger', confirmText: 'Delete' }))) return;
     try {
       await qrService.deleteMarker(qr.id);
       setQrcodes(prev => prev.filter(q => q.id !== qr.id));
@@ -1184,7 +1185,7 @@ function App() {
   const handleDeleteARTarget = async (id) => {
     const target = arTargets.find(t => t.id === id);
     if (arTargetIsSaving(target)) return;
-    if (!confirm(`Delete AR target "${target?.name}"? This cannot be undone.`)) return;
+    if (!(await showConfirm(`"${target?.name}" will be removed. This cannot be undone.`, { title: 'Delete AR target?', tone: 'danger', confirmText: 'Delete' }))) return;
     try {
       await qrService.deleteARTarget(id);
       setArTargets(prev => prev.filter(t => t.id !== id));
@@ -1221,7 +1222,7 @@ function App() {
       await downloadQrPoster(qrCodeString, { ...spot, name: spotName });
     } catch (err) {
       console.error(err);
-      alert("Couldn't create the QR poster. Please try again.");
+      showAlert("Couldn't create the QR poster. Please try again.", { title: 'Poster failed', tone: 'danger' });
     }
   };
 
@@ -1243,7 +1244,7 @@ function App() {
   };
 
   const handleDeleteTrivia = async (id) => {
-    if (!confirm('Delete this trivia question?')) return;
+    if (!(await showConfirm('This trivia question will be removed.', { title: 'Delete question?', tone: 'danger', confirmText: 'Delete' }))) return;
     try {
       await qrService.deleteTriviaQuestion(id);
       setTriviaQuestions(prev => prev.filter(q => q.id !== id));
@@ -2385,7 +2386,7 @@ function App() {
                         </button>
                         <button className="btn btn-secondary" style={{ padding: '6px 10px', fontSize: '11px', color: 'var(--accent-pink)' }}
                           onClick={async () => {
-                            if (window.confirm(`Delete ${selectedMapPin.name}?`)) {
+                            if (await showConfirm(`"${selectedMapPin.name}" will be removed.`, { title: 'Delete spot?', tone: 'danger', confirmText: 'Delete' })) {
                               try {
                                 await qrService.deleteSpot(selectedMapPin.id);
                                 setSpots(prev => prev.filter(s => s.id !== selectedMapPin.id));
@@ -2500,7 +2501,7 @@ function App() {
                         <button
                           className="btn btn-primary"
                           style={{ flex: 1, padding: '8px 10px', fontSize: '12px' }}
-                          onClick={() => alert(`Geofencing triggered at ${selectedMapPin.name}. Notifying nearby app users...`)}
+                          onClick={() => showAlert(`Geofencing triggered at ${selectedMapPin.name}. Notifying nearby app users...`, { title: 'Geofence triggered', tone: 'success' })}
                         >
                           Trigger Geofence
                         </button>
@@ -2517,7 +2518,7 @@ function App() {
                           style={{ padding: '8px 10px', fontSize: '12px' }}
                           title="Remove Spot"
                           onClick={async () => {
-                            if (window.confirm(`Remove spot "${selectedMapPin.name}" from the map?`)) {
+                            if (await showConfirm(`"${selectedMapPin.name}" will be removed from the map.`, { title: 'Remove spot?', tone: 'danger', confirmText: 'Remove' })) {
                               try {
                                 await qrService.deleteSpot(selectedMapPin.id);
                                 setSpots(prev => prev.filter(p => p.id !== selectedMapPin.id));
