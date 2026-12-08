@@ -70,7 +70,7 @@ class UserPromotionViewSet(viewsets.ModelViewSet):
         lifecycle.expire_overdue()
         # Admin can see all, normal user sees only theirs or published ones
         if is_admin(self.request.user):
-            return UserPromotion.objects.all().order_by('-created_at')
+            return UserPromotion.objects.select_related('user').order_by('-created_at')
 
         # In a real scenario, you'd likely return Published ones + the user's own ones
         return UserPromotion.objects.filter(user=self.request.user).order_by('-created_at')

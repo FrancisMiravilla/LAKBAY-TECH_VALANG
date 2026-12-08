@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { promotionService } from './api/promotionService';
 import '@google/model-viewer';
-import { CheckCircle, XCircle, Clock, User, FileText, Image as ImageIcon, Box, Filter, ChevronLeft, ChevronRight, X, Bell, Archive, CalendarClock } from 'lucide-react';
+import { CheckCircle, XCircle, Clock, Image as ImageIcon, Box, Filter, ChevronLeft, ChevronRight, X, Bell, Archive, CalendarClock, Mail, MapPin, CalendarDays, Star, ExternalLink } from 'lucide-react';
+import './PromotionModeration.css';
 
 const formatDate = (iso) => (iso ? new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : '—');
 const daysSince = (iso) => (iso ? Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 86400000)) : null);
@@ -261,8 +262,16 @@ export default function PromotionModeration() {
 
               {/* Minimal Content */}
               <div style={{ padding: '16px', flex: 1, display: 'flex', flexDirection: 'column', backgroundColor: 'var(--card-bg)' }}>
-                <h3 style={{ margin: '0 0 8px 0', color: 'var(--text-title)', fontSize: '16px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{promo.spot_name}</h3>
-                
+                <h3 style={{ margin: '0 0 6px 0', color: 'var(--text-title)', fontSize: '16px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{promo.spot_name}</h3>
+                <div className="pm-card-owner" title={promo.owner?.email || ''}>
+                  <span className="pm-card-avatar">
+                    {promo.owner?.profile_photo
+                      ? <img src={promo.owner.profile_photo} alt="" />
+                      : initialsOf(promo.owner?.full_name || promo.user_name)}
+                  </span>
+                  <span className="pm-card-owner-name">{promo.owner?.full_name || promo.user_name}</span>
+                </div>
+
                 {/* Status Badge */}
                 <div style={{
                   display: 'inline-block',
@@ -337,142 +346,14 @@ export default function PromotionModeration() {
 
       {/* Details Modal */}
       {selectedPromo && (
-        <div 
-          onClick={() => setSelectedPromo(null)}
-          style={{
-            position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
-            backgroundColor: 'rgba(0,0,0,0.7)', zIndex: 1000,
-            display: 'flex', justifyContent: 'center', alignItems: 'center',
-            padding: '20px', backdropFilter: 'blur(5px)'
-          }}
-        >
-          <div 
-            onClick={(e) => e.stopPropagation()}
-            style={{
-              backgroundColor: '#ffffff', 
-              borderRadius: '16px', 
-              width: '100%', maxWidth: '600px', 
-              maxHeight: '90vh', overflowY: 'auto',
-              border: '1px solid var(--border-color)',
-              display: 'flex', flexDirection: 'column',
-              boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.5)'
-            }}
-          >
-            {/* Header */}
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '20px', borderBottom: '1px solid var(--border-color)', backgroundColor: '#ffffff' }}>
-              <h3 style={{ margin: 0, color: '#111827', fontSize: '20px' }}>{selectedPromo.spot_name}</h3>
-              <button onClick={() => setSelectedPromo(null)} style={{ background: 'transparent', border: 'none', color: '#6b7280', cursor: 'pointer' }}>
-                <X size={24} />
-              </button>
-            </div>
-
-            {/* Media */}
-            <div style={{ width: '100%', height: '300px', backgroundColor: '#0a0a0a' }}>
-              {selectedPromo.model_3d_file ? (
-                <model-viewer
-                  src={selectedPromo.model_3d_file}
-                  auto-rotate
-                  camera-controls
-                  style={{ width: '100%', height: '100%', outline: 'none' }}
-                />
-              ) : selectedPromo.image_file ? (
-                <img src={selectedPromo.image_file} alt="Promotion" style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
-              ) : (
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%', color: 'var(--text-muted)' }}>
-                  No Media Attached
-                </div>
-              )}
-            </div>
-
-            {/* Photos (up to 3, cover first) */}
-            {(() => {
-              const photos = [selectedPromo.image_file, selectedPromo.image_file2, selectedPromo.image_file3].filter(Boolean);
-              if (photos.length === 0) return null;
-              return (
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px', padding: '12px 20px 0', backgroundColor: '#ffffff' }}>
-                  {photos.map((src, i) => (
-                    <a key={src} href={src} target="_blank" rel="noreferrer" title={i === 0 ? 'Cover photo' : `Photo ${i + 1}`}
-                      style={{ display: 'block', aspectRatio: '4 / 3', borderRadius: '8px', overflow: 'hidden', border: '1px solid var(--card-border)' }}>
-                      <img src={src} alt={i === 0 ? 'Cover photo' : `Photo ${i + 1}`} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                    </a>
-                  ))}
-                </div>
-              );
-            })()}
-
-            {/* Body */}
-            <div style={{ padding: '24px', flex: 1, backgroundColor: '#ffffff' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#4b5563', fontSize: '14px' }}>
-                  <User size={16} />
-                  <strong style={{ color: '#111827' }}>Submitted by:</strong> {selectedPromo.user_name}
-                </div>
-                <div style={{
-                  padding: '4px 10px', borderRadius: '12px',
-                  backgroundColor: statusStyle(selectedPromo.status).bg,
-                  color: statusStyle(selectedPromo.status).fg,
-                  fontSize: '12px', fontWeight: 'bold'
-                }}>
-                  {selectedPromo.status.replace(/_/g, ' ')}
-                </div>
-              </div>
-              
-              <div style={{ color: '#374151', marginBottom: '24px', fontSize: '15px', lineHeight: 1.6, whiteSpace: 'pre-wrap' }}>
-                {selectedPromo.description}
-              </div>
-
-              {(selectedPromo.status === 'PUBLISHED' || selectedPromo.status === 'EXPIRED') && (
-                <div style={{ marginBottom: '24px', padding: '14px', borderRadius: '10px', border: '1px solid var(--card-border)', backgroundColor: 'var(--subtle-bg)' }}>
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '10px', fontSize: '12.5px', color: '#4b5563' }}>
-                    <div><div style={{ fontWeight: 700, color: '#111827' }}>Published</div>{formatDate(selectedPromo.published_at)}</div>
-                    <div>
-                      <div style={{ fontWeight: 700, color: '#111827' }}>{selectedPromo.status === 'EXPIRED' ? 'Expired' : 'Expires'}</div>
-                      {formatDate(selectedPromo.expires_at)}
-                      {selectedPromo.status === 'PUBLISHED' && ` (${selectedPromo.days_left} day${selectedPromo.days_left === 1 ? '' : 's'} left)`}
-                    </div>
-                    <div><div style={{ fontWeight: 700, color: '#111827' }}>Last reminder</div>{formatDate(selectedPromo.reminder_sent_at)}</div>
-                  </div>
-                  <button
-                    type="button"
-                    className="btn btn-primary"
-                    onClick={() => handleRemind(selectedPromo)}
-                    disabled={remindingId === selectedPromo.id}
-                    style={{ marginTop: '12px', display: 'flex', alignItems: 'center', gap: '6px' }}
-                  >
-                    <Bell size={15} />
-                    {remindingId === selectedPromo.id ? 'Sending…' : selectedPromo.status === 'EXPIRED' ? 'Remind owner to renew' : 'Send expiry reminder'}
-                  </button>
-                </div>
-              )}
-
-              {selectedPromo.rejection_reason && (
-                <div style={{ marginBottom: '24px', padding: '12px', backgroundColor: 'rgba(239, 68, 68, 0.1)', borderLeft: '3px solid #ef4444', borderRadius: '4px' }}>
-                  <p style={{ color: '#ef4444', margin: 0, fontSize: '14px' }}><strong>Rejection Reason:</strong> {selectedPromo.rejection_reason}</p>
-                </div>
-              )}
-
-              {/* Actions */}
-              {selectedPromo.status === 'PENDING_REVIEW' && (
-                <div style={{ display: 'flex', gap: '12px', marginTop: '10px' }}>
-                  <button 
-                    onClick={() => handleReject(selectedPromo.id)}
-                    className="btn"
-                    style={{ flex: 1, padding: '12px', backgroundColor: 'rgba(239, 68, 68, 0.1)', color: '#ef4444', border: '1px solid rgba(239, 68, 68, 0.3)', borderRadius: '8px', cursor: 'pointer', display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '8px', fontWeight: 'bold' }}
-                  >
-                    <XCircle size={18} /> Reject
-                  </button>
-                  <button 
-                    onClick={() => handleApprove(selectedPromo.id)}
-                    className="btn"
-                    style={{ flex: 1, padding: '12px', backgroundColor: '#10b981', color: 'white', border: 'none', borderRadius: '8px', cursor: 'pointer', display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '8px', fontWeight: 'bold' }}
-                  >
-                    <CheckCircle size={18} /> Approve
-                  </button>
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
+        <PromotionDetails
+          promo={selectedPromo}
+          remindingId={remindingId}
+          onClose={() => setSelectedPromo(null)}
+          onApprove={handleApprove}
+          onReject={handleReject}
+          onRemind={handleRemind}
+        />
       )}
     </section>
   );
@@ -525,6 +406,216 @@ function ArchiveList({ promotions, remindingId, onRemind, onOpen }) {
           ))}
         </tbody>
       </table>
+    </div>
+  );
+}
+
+const STATUS_LABEL = {
+  PENDING_REVIEW: 'Pending review',
+  APPROVED_PENDING_PAYMENT: 'Approved · awaiting payment',
+  PUBLISHED: 'Published',
+  EXPIRED: 'Expired',
+  REJECTED: 'Rejected',
+  DRAFT: 'Draft',
+};
+
+const initialsOf = (name = '') => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('') || '?';
+
+// Share of the paid month already used, for the listing progress bar.
+const listingProgress = (promo) => {
+  if (!promo.published_at || !promo.expires_at) return null;
+  const start = new Date(promo.published_at).getTime();
+  const end = new Date(promo.expires_at).getTime();
+  if (!(end > start)) return null;
+  return Math.min(1, Math.max(0, (Date.now() - start) / (end - start)));
+};
+
+function OwnerCard({ promo }) {
+  const owner = promo.owner;
+  const name = owner?.full_name || promo.user_name || 'Unknown user';
+  return (
+    <div className="pm-owner">
+      <div className="pm-owner-avatar">
+        {owner?.profile_photo ? <img src={owner.profile_photo} alt="" /> : <span>{initialsOf(name)}</span>}
+      </div>
+      <div className="pm-owner-body">
+        <span className="pm-eyebrow">Posted by</span>
+        <strong className="pm-owner-name">{name}</strong>
+        {owner?.in_game_name && <span className="pm-owner-handle">@{owner.in_game_name}</span>}
+        {owner && (
+          <div className="pm-owner-meta">
+            <a href={`mailto:${owner.email}`}><Mail size={13} /> {owner.email}</a>
+            {owner.location && <span><MapPin size={13} /> {owner.location}</span>}
+            <span><CalendarDays size={13} /> Member since {formatDate(owner.date_joined)}</span>
+          </div>
+        )}
+      </div>
+      {owner && (
+        <span className={`pm-chip ${owner.visitor_type === 'local' ? 'pm-chip--local' : 'pm-chip--tourist'}`}>
+          {owner.visitor_type === 'local' ? 'Local' : 'Tourist'}
+        </span>
+      )}
+    </div>
+  );
+}
+
+function PromotionDetails({ promo, remindingId, onClose, onApprove, onReject, onRemind }) {
+  const photos = [promo.image_file, promo.image_file2, promo.image_file3].filter(Boolean);
+  const media = [
+    ...(promo.model_3d_file ? [{ kind: '3d', src: promo.model_3d_file }] : []),
+    ...photos.map((src) => ({ kind: 'photo', src })),
+  ];
+  const [activeIdx, setActiveIdx] = useState(0);
+  const active = media[activeIdx] || null;
+
+  useEffect(() => {
+    const onKey = (e) => { if (e.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+
+  const style = statusStyle(promo.status);
+  const hasListing = promo.status === 'PUBLISHED' || promo.status === 'EXPIRED';
+  const progress = hasListing ? listingProgress(promo) : null;
+  const hasCoords = promo.latitude != null && promo.longitude != null;
+  const reminding = remindingId === promo.id;
+
+  return (
+    <div className="pm-overlay" onClick={onClose}>
+      <div className="pm-dialog" role="dialog" aria-modal="true" aria-labelledby="pm-title" onClick={(e) => e.stopPropagation()}>
+        <button type="button" className="pm-close" onClick={onClose} aria-label="Close details">
+          <X size={18} />
+        </button>
+
+        {/* Media side */}
+        <div className="pm-media">
+          <div className="pm-stage">
+            {active?.kind === '3d' ? (
+              <model-viewer src={active.src} auto-rotate camera-controls shadow-intensity="1" style={{ width: '100%', height: '100%', outline: 'none', background: 'transparent' }} />
+            ) : active?.kind === 'photo' ? (
+              <img src={active.src} alt={promo.spot_name} />
+            ) : (
+              <div className="pm-empty-media"><ImageIcon size={36} /><span>No media attached</span></div>
+            )}
+            {active && (
+              <span className="pm-media-tag">
+                {active.kind === '3d' ? <><Box size={12} /> 3D model · drag to rotate</> : <><ImageIcon size={12} /> Photo {photos.indexOf(active.src) + 1} of {photos.length}</>}
+              </span>
+            )}
+          </div>
+          {media.length > 1 && (
+            <div className="pm-thumbs">
+              {media.map((m, i) => (
+                <button
+                  key={m.src}
+                  type="button"
+                  className={`pm-thumb${i === activeIdx ? ' is-active' : ''}`}
+                  onClick={() => setActiveIdx(i)}
+                  aria-label={m.kind === '3d' ? 'Show 3D model' : `Show photo ${photos.indexOf(m.src) + 1}`}
+                >
+                  {m.kind === '3d' ? <Box size={20} /> : <img src={m.src} alt="" />}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Details side */}
+        <div className="pm-details">
+          <div className="pm-scroll">
+            <div className="pm-head">
+              <span className="pm-status" style={{ background: style.bg, color: style.fg }}>
+                <i style={{ background: style.fg }} /> {STATUS_LABEL[promo.status] || promo.status.replace(/_/g, ' ')}
+              </span>
+              <h3 id="pm-title" className="pm-title">{promo.spot_name}</h3>
+              <p className="pm-sub">
+                {promo.is_place ? 'Place' : 'Business'} · Submitted {formatDate(promo.created_at)}
+              </p>
+            </div>
+
+            <OwnerCard promo={promo} />
+
+            {promo.rejection_reason && (
+              <div className="pm-callout pm-callout--danger">
+                <XCircle size={16} />
+                <div><strong>Rejection reason</strong><p>{promo.rejection_reason}</p></div>
+              </div>
+            )}
+
+            <section className="pm-section">
+              <h4 className="pm-eyebrow">About this {promo.is_place ? 'place' : 'business'}</h4>
+              <p className="pm-desc">{promo.description || 'No description provided.'}</p>
+            </section>
+
+            <div className="pm-facts">
+              <div className="pm-fact">
+                <span className="pm-fact-icon"><MapPin size={15} /></span>
+                <div>
+                  <span className="pm-fact-label">Location</span>
+                  {hasCoords ? (
+                    <a className="pm-fact-value" href={`https://www.google.com/maps?q=${promo.latitude},${promo.longitude}`} target="_blank" rel="noreferrer">
+                      {Number(promo.latitude).toFixed(4)}, {Number(promo.longitude).toFixed(4)} <ExternalLink size={12} />
+                    </a>
+                  ) : <span className="pm-fact-value">Not pinned</span>}
+                </div>
+              </div>
+              <div className="pm-fact">
+                <span className="pm-fact-icon"><Star size={15} /></span>
+                <div>
+                  <span className="pm-fact-label">Rating</span>
+                  <span className="pm-fact-value">
+                    {promo.rating_count ? `${promo.rating_avg} / 5 · ${promo.rating_count} review${promo.rating_count === 1 ? '' : 's'}` : 'No reviews yet'}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            {hasListing && (
+              <section className="pm-listing">
+                <div className="pm-listing-row">
+                  <div><span className="pm-fact-label">Published</span><strong>{formatDate(promo.published_at)}</strong></div>
+                  <div>
+                    <span className="pm-fact-label">{promo.status === 'EXPIRED' ? 'Expired' : 'Expires'}</span>
+                    <strong className={promo.renewal_due ? 'is-due' : ''}>{formatDate(promo.expires_at)}</strong>
+                  </div>
+                  <div><span className="pm-fact-label">Last reminder</span><strong>{formatDate(promo.reminder_sent_at)}</strong></div>
+                </div>
+                {progress != null && (
+                  <div className="pm-progress" aria-hidden="true">
+                    <i style={{ width: `${progress * 100}%` }} className={promo.renewal_due ? 'is-due' : ''} />
+                  </div>
+                )}
+                {promo.status === 'PUBLISHED' && promo.days_left != null && (
+                  <span className={`pm-listing-note${promo.renewal_due ? ' is-due' : ''}`}>
+                    <CalendarClock size={13} /> {promo.days_left} day{promo.days_left === 1 ? '' : 's'} left in this listing
+                  </span>
+                )}
+              </section>
+            )}
+          </div>
+
+          {/* Actions */}
+          <div className="pm-actions">
+            {promo.status === 'PENDING_REVIEW' ? (
+              <>
+                <button type="button" className="pm-btn pm-btn--reject" onClick={() => onReject(promo.id)}>
+                  <XCircle size={17} /> Reject
+                </button>
+                <button type="button" className="pm-btn pm-btn--approve" onClick={() => onApprove(promo.id)}>
+                  <CheckCircle size={17} /> Approve
+                </button>
+              </>
+            ) : hasListing ? (
+              <button type="button" className="pm-btn pm-btn--primary" onClick={() => onRemind(promo)} disabled={reminding}>
+                <Bell size={16} />
+                {reminding ? 'Sending…' : promo.status === 'EXPIRED' ? 'Remind owner to renew' : 'Send expiry reminder'}
+              </button>
+            ) : (
+              <button type="button" className="pm-btn pm-btn--ghost" onClick={onClose}>Close</button>
+            )}
+          </div>
+        </div>
+      </div>
     </div>
   );
 }

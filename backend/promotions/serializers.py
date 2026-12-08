@@ -1,4 +1,5 @@
 from rest_framework import serializers
+from accounts.permissions import is_admin
 from qr_scan.reviews import rounded_average
 from . import lifecycle
 from .models import Wallet, CoinBundle, UserPromotion, Transaction, AppSetting
@@ -20,11 +21,12 @@ class UserPromotionSerializer(serializers.ModelSerializer):
     is_mine = serializers.SerializerMethodField()
     days_left = serializers.SerializerMethodField()
     renewal_due = serializers.SerializerMethodField()
+    owner = serializers.SerializerMethodField()
 
     class Meta:
         model = UserPromotion
         fields = (
-            'id', 'user_name', 'spot_name', 'description',
+            'id', 'user_name', 'owner', 'spot_name', 'description',
             'image_file', 'image_file2', 'image_file3', 'model_3d_file', 'latitude', 'longitude',
             'is_place',
             'status', 'rejection_reason', 'created_at', 'updated_at',
@@ -56,20 +58,41 @@ class UserPromotionSerializer(serializers.ModelSerializer):
         user = getattr(request, 'user', None)
         return bool(user and user.is_authenticated and obj.user_id == user.id)
 
+    def get_owner(self, obj):
+        """Who posted the promotion. Admins only: the same serializer feeds the
+        public promotions list, which must not expose users' emails."""
+        request = self.context.get('request')
+        if not is_admin(getattr(request, 'user', None)):
+            return None
+        u = obj.user
+        photo = None
+        if u.profile_photo:
+            try:
+                photo = u.profile_photo.url
+            except ValueError:
+                photo = None
+        return {
+            'id': u.id,
+            'full_name': u.full_name or f"{u.first_name} {u.last_name}".strip(),
+            'in_game_name': u.in_game_name or '',
+            'email': u.email,
+            'profile_photo': photo,
+            'location': u.location or '',
+            'visitor_type': u.visitor_type,
+            'date_joined': u.date_joined,
+            'is_active': u.is_active,
+        }
+
     def get_user_name(self, obj):
-        full_name = f"{obj.user.first_name} {obj.user.last_name}".strip()
-        if full_name:
-            return full_name
-        
-        username = getattr(obj.user, 'username', '')
-        if username:
-            return username
-            
-        email = getattr(obj.user, 'email', '')
-        if email:
-            return email
-            
-        return "Unknown User"
+        u = obj.user
+        name = (u.full_name or f"{u.first_name} {u.last_name}").strip() or (u.in_game_name or '').strip()
+        if name:
+            return name
+        # This also goes to the public promotions list, so only admins get the email.
+        request = self.context.get('request')
+        if is_admin(getattr(request, 'user', None)) and u.email:
+            return u.email
+        return 'LAKBAY Explorer'
 
 class TransactionSerializer(serializers.ModelSerializer):
     bundle_name = serializers.CharField(source='bundle.name', read_only=True)

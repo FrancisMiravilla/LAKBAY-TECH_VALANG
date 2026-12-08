@@ -192,3 +192,29 @@ def test_approved_trivia_served_alone(player, spot, question):
     )
     res = _client(player).get(f'/api/qr/spots/{spot.id}/trivia/')
     assert [q['id'] for q in res.data['questions']] == [question.id]
+
+
+# --- Promotion owner details are for admins only ---
+
+def _promotion(owner, status='PUBLISHED'):
+    from promotions.models import UserPromotion
+    return UserPromotion.objects.create(user=owner, spot_name='Seafood Place', description='d', status=status)
+
+
+def test_admin_sees_promotion_owner(admin, player):
+    promo = _promotion(player, status='PENDING_REVIEW')
+    res = _client(admin).get(f'/api/promotions/promotions/{promo.id}/')
+    assert res.status_code == 200
+    assert res.data['owner']['email'] == player.email
+    assert res.data['owner']['in_game_name'] == 'P'
+
+
+def test_public_promotion_list_hides_owner(player, guide):
+    _promotion(player)
+    viewer = User.objects.create_user(email='v@x.com', password='pass12345', in_game_name='V')
+    res = _client(viewer).get('/api/promotions/published/')
+    assert res.status_code == 200
+    items = res.data['results'] if isinstance(res.data, dict) else res.data
+    assert items, 'published promotion should be listed'
+    assert all(item.get('owner') is None for item in items)
+    assert player.email not in str(res.data)
