@@ -1723,13 +1723,6 @@ function App() {
                 {activeTab === 'settings' && 'Manage your account, appearance and system variables'}
               </span>
             </div>
-            {/* Context Add Button */}
-            {activeTab === 'spots' && (
-              <button className="btn btn-primary" onClick={() => setIsAddSpotModalOpen(true)}>
-                <Plus size={16} />
-                Add New Spot
-              </button>
-            )}
           </div>
 
           {/* TAB CONTENT: 1. DASHBOARD */}
